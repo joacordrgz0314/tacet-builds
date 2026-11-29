@@ -9679,11 +9679,123 @@
   },
   "1507": {
     "ecos": {
-      "stats": []
+      "stats": [
+        "Coste 4: Prob. CRIT + Daño CRIT",
+        "Coste 3: 2 × Daño Espectro %",
+        "Coste 1: 2 × ATQ %"
+      ],
+      "ecoPrincipal": 6010104,
+      "sets": [
+        {
+          "id": 11,
+          "piezas": 5
+        }
+      ],
+      "subestadisticas": [
+        {
+          "nombre": "Prob. CRIT",
+          "valor": "65% - 70%",
+          "iconKey": "critProb"
+        },
+        {
+          "nombre": "Daño CRIT",
+          "valor": "290% - 310%",
+          "iconKey": "critDmg"
+        },
+        {
+          "nombre": "Regen. de energía",
+          "valor": "120%",
+          "iconKey": "energia"
+        },
+        {
+          "nombre": "ATQ",
+          "valor": "2200 - 2300",
+          "iconKey": "atq"
+        },
+        {
+          "nombre": "Bonificación de daño de ataque cargado",
+          "valor": "25% - 30%",
+          "iconKey": "chargedAttack"
+        }
+      ]
     },
-    "armas": [],
-    "equipos": [],
-    "enPreparacion": true
+    "armas": [
+      {
+        "id": 21040036,
+        "refinamiento": "R1"
+      },
+      {
+        "id": 21040026,
+        "refinamiento": "R1"
+      },
+      {
+        "id": 21040045,
+        "refinamiento": "R1",
+        "permanente": true
+      },
+      {
+        "id": 21040094,
+        "refinamiento": "R5",
+        "f2p": true
+      },
+      {
+        "id": 21040084,
+        "refinamiento": "R5",
+        "f2p": true
+      }
+    ],
+    "equipos": [
+      {
+        "nombre": "Zani + Phoebe",
+        "miembros": [
+          {
+            "id": 1507,
+            "rol": "DPS principal"
+          },
+          {
+            "id": 1506,
+            "rol": "Sub-DPS"
+          },
+          {
+            "id": 1501,
+            "rol": "Apoyo"
+          }
+        ],
+        "configuracion": [
+          {
+            "id": 1507,
+            "sets": [
+              {
+                "id": 11,
+                "piezas": 5
+              }
+            ]
+          },
+          {
+            "id": 1506,
+            "sets": [
+              {
+                "id": 8,
+                "piezas": 5
+              }
+            ]
+          },
+          {
+            "id": 1501,
+            "sets": [
+              {
+                "id": 7,
+                "piezas": 5
+              }
+            ]
+          }
+        ],
+        "variantes": []
+      }
+    ],
+    "enPreparacion": false,
+    "fechaActualizacion": "2026-11-26",
+    "instanteActualizacion": "2026-11-26T03:28:50.871Z"
   },
   "1508": {
     "ecos": {

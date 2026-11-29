@@ -17,6 +17,25 @@ async function fetchJson(path, lang = LANG) {
   return res.json();
 }
 
+let gameVersionRequest
+export function getGameVersion() {
+  if (!gameVersionRequest) {
+    gameVersionRequest = fetchJson('/new?ver=cur&v=Release')
+      .then((data) => {
+        const version = data?.[0]?.GameVer
+        if (typeof version !== 'string' || !/^\d+\.\d+(?:\.\d+)?$/.test(version)) {
+          throw new Error('Encore no devolvió una versión del juego válida')
+        }
+        return version.replace(/^(\d+\.\d+)\.0$/, '$1')
+      })
+      .catch((error) => {
+        gameVersionRequest = undefined
+        throw error
+      })
+  }
+  return gameVersionRequest
+}
+
 // Las rutas de imagen del listado vienen sin dominio.
 // Iconos de stat (carpeta IconAttribute), los mismos que traen las armas y las Properties del personaje.
 

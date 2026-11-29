@@ -1,6 +1,6 @@
 # Death Note · Tacet Builds
 
-**25 de noviembre de 2026 · Rama `feat/armas` · Versión local `0.20.0`**
+**25 de noviembre de 2026 · Rama `feat/inicio` · Versión local `0.21.0`**
 
 ## Estado y próximos pasos
 
@@ -10,7 +10,9 @@
 - [x] Implementar las fichas individuales de armas con estadísticas y pasiva de Encore y selector de refinamiento R1–R5. [Handoff](../handoffs/188-2026-11-25-fichas-individuales-armas.md)
 - [x] Revisar Armas con datos en vivo en escritorio y móvil. [Iconos de estadísticas](../handoffs/193-2026-11-25-iconos-ps-armas.md) · [Detalle en móvil](../handoffs/194-2026-11-25-portada-armas-movil.md)
 - [ ] Confirmar la publicación de `0.20.0` y comprobar Armas y el pie de página en producción.
-- [ ] Crear un Death Note de Inicio cuando se empiece a planificar la portada.
+- [x] Crear el [Death Note de Inicio](DEATH-NOTE-INICIO.md) y definir el alcance de la primera portada.
+- [x] Implementar la primera portada de Inicio con estrenos, accesos a los catálogos, builds recientes y muestras de combate. [Handoff](../handoffs/198-2026-11-25-portada-inicio.md)
+- [ ] Retomar el [Death Note del editor en vivo](DEATH-NOTE-EDITOR-EN-VIVO.md) cuando esté terminada la web.
 
 Las builds de personajes avanzan por separado, a cargo del usuario. Consulta el [Death Note del catálogo](DEATH-NOTE-CATALOGO.md) para el flujo de trabajo y la revisión de cambios antes de un commit.
 

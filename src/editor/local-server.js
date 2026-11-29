@@ -104,7 +104,9 @@ export default function localBuildEditor() {
             for (const section of sections) updated[section] = build[section]
             if (typeof build.enPreparacion === 'boolean') updated.enPreparacion = build.enPreparacion
             if (isDeepStrictEqual(previous, updated)) return respond(response, 200, snapshot(builds))
-            updated.fechaActualizacion = buildDate.format(new Date())
+            const now = new Date()
+            updated.fechaActualizacion = buildDate.format(now)
+            updated.instanteActualizacion = now.toISOString()
             builds[characterId] = updated
             await saveData(builds)
             return respond(response, 200, snapshot(builds))
