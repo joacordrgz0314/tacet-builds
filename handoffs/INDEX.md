@@ -1,3 +1,53 @@
+- **2026-11-29** — [Fondos de lanzamientos solo en desarrollo local](246-2026-11-29-fondos-lanzamientos-solo-local.md) — local y configuración pública comprobados en Chrome · v0.24.2
+- **2026-11-29** — [Título centrado en Explora por elemento](245-2026-11-29-titulo-elementos-centrado.md) — composición comprobada en Chrome · v0.24.1
+- **2026-11-29** — [Buscador desplegable, versión del juego y ritmo de Inicio](244-2026-11-29-buscador-version-ritmo-inicio.md) — Chrome con Encore en escritorio y móvil · v0.24.1
+- **2026-11-29** — [Explora por elemento al cierre de Inicio](243-2026-11-29-explora-por-elemento.md) — iconos y filtros comprobados en Chrome · v0.24.0
+- **2026-11-29** — [Títulos integrados en las secciones de Inicio](242-2026-11-29-titulos-integrados-inicio.md) — alineación comprobada en Chrome · v0.23.0
+- **2026-11-29** — [Título y selector de Consejos de build](241-2026-11-29-consejos-build-subrayado.md) — JSX y CSS verificados · v0.23.0
+- **2026-11-29** — [Selector segmentado en Primeros pasos](240-2026-11-29-selector-segmentado-primeros-pasos.md) — CSS verificado, revisión visual a cargo del usuario · v0.23.0
+- **2026-11-29** — [Materiales en Primeros pasos](239-2026-11-29-materiales-primeros-pasos.md) — esbuild verificado, revisión en Chrome pendiente · v0.23.0
+- **2026-11-29** — [Selector compacto en Primeros pasos](238-2026-11-29-selector-primeros-pasos.md) — altura y retrato comprobados en Chrome · v0.23.0
+- **2026-11-29** — [Selección automática de la build destacada](237-2026-11-29-build-destacada-automatica.md) — Jingran y sustitución comprobados en Chrome · v0.23.0
+- **2026-11-29** — [Build destacada y primeros pasos en Inicio](236-2026-11-29-build-destacada-primeros-pasos.md) — Chrome con Encore en escritorio y móvil · v0.23.0
+- **2026-11-29** — [Cabecera con búsqueda y cierre de Inicio](235-2026-11-29-cabecera-busqueda-cierre-inicio.md) — Chrome con Encore en escritorio y móvil · v0.23.0
+- **2026-11-29** — [Marco de video compacto en móvil](234-2026-11-29-marco-video-movil.md) — dimensiones comprobadas en Chrome · v0.22.4
+- **2026-11-29** — [Flecha de YouTube más cerca del borde](233-2026-11-29-flecha-youtube-borde.md) — posición comprobada en Chrome · v0.22.3
+- **2026-11-29** — [Enlace externo discreto en las muestras de combate](232-2026-11-29-enlace-externo-muestras-de-combate.md) — encaje y foco comprobados en Chrome · v0.22.3
+- **2026-11-26** — [Recorte lateral de los fondos públicos](231-2026-11-26-recorte-lateral-fondos-publicos.md) — encuadres verificados en Chrome · v0.22.2
+- **2026-11-26** — [Fondos de Suoming y Hsin en la versión pública](230-2026-11-26-fondos-publicos-suoming-hsin.md) — encuadres verificados en Chrome · v0.22.2
+- **2026-11-26** — [Nuevos fondos locales de Suoming y Hsin](229-2026-11-26-nuevos-fondos-suoming-hsin.md) — encuadres verificados en Chrome · v0.22.1
+- **2026-11-26** — [Alineación izquierda de las builds recientes](228-2026-11-26-builds-recientes-alineadas-izquierda.md) — alineación verificada en Chrome · v0.22.1
+- **2026-11-26** — [Seis builds fijas y desvanecido de nombres largos](227-2026-11-26-seis-builds-y-nombres-largos.md) — cuadrícula y desvanecido verificados en Chrome · v0.22.1
+- **2026-11-26** — [Cinco builds en una cuadrícula fija](226-2026-11-26-cinco-builds-en-cuadricula-fija.md) — orden y sintaxis verificados · v0.22.1
+- **2026-11-26** — [Espejo y encuadre de los wallpapers locales](225-2026-11-26-espejo-y-encuadre-wallpapers.md) — CSS verificado, revisión visual pendiente · v0.22.0
+- **2026-11-26** — [Botón Ver ficha en Últimos lanzamientos](224-2026-11-26-ver-ficha-lanzamientos.md) — JSX y CSS verificados, revisión visual pendiente · v0.22.0
+- **2026-11-26** — [Wallpapers locales de Últimos lanzamientos](223-2026-11-26-wallpapers-locales-lanzamientos.md) — ciclo verificado en Chrome · v0.22.0
+- **2026-11-26** — [Plan para fondos de Últimos lanzamientos](222-2026-11-26-plan-fondos-ultimos-lanzamientos.md) — documentación · v0.22.0
+- **2026-11-26** — [Fundido cruzado en Últimos lanzamientos](221-2026-11-26-fundido-cruzado-lanzamientos.md) — transición verificada en muestra de Chrome · v0.22.0
+- **2026-11-26** — [Avance automático en Últimos lanzamientos](220-2026-11-26-lanzamientos-avance-automatico.md) — ciclo simulado, revisión visual pendiente · v0.22.0
+- **2026-11-26** — [Lanzamientos compactos con entrada desde la izquierda](219-2026-11-26-lanzamientos-compactos-entrada-izquierda.md) — CSS verificado, revisión visual pendiente · v0.22.0
+- **2026-11-26** — [Rediseño de Últimos lanzamientos](218-2026-11-26-rediseno-ultimos-lanzamientos.md) — JSX y CSS verificados, revisión visual pendiente · v0.22.0
+- **2026-11-26** — [Avance de builds cada cinco segundos](217-2026-11-26-avance-builds-cada-cinco-segundos.md) — animación simulada, revisión visual pendiente · v0.21.4
+- **2026-11-26** — [Avance continuo de siete builds recientes](216-2026-11-26-avance-continuo-siete-builds.md) — animación simulada, revisión visual pendiente · v0.21.4
+- **2026-11-26** — [Bucle suave de las builds recientes](215-2026-11-26-bucle-builds-recientes.md) — JSX verificado, revisión visual pendiente · v0.21.4
+- **2026-11-26** — [Orden y desplazamiento de las builds recientes](214-2026-11-26-builds-recientes-orden-y-desplazamiento.md) — orden y sintaxis verificados, revisión visual pendiente · v0.21.4
+- **2026-11-26** — [Cierre blanco en las muestras de combate](213-2026-11-26-cierre-blanco-showcases.md) — JSX y CSS verificados, revisión visual pendiente · v0.21.3
+- **2026-11-25** — [Icono de YouTube más grande y sin fondo](212-2026-11-25-icono-youtube-sin-fondo.md) — CSS verificado, revisión visual pendiente · v0.21.2
+- **2026-11-25** — [Icono de YouTube con zoom](211-2026-11-25-icono-youtube-con-zoom.md) — esbuild verificado, revisión visual pendiente · v0.21.2
+- **2026-11-25** — [Enlace de YouTube en las muestras de combate](210-2026-11-25-enlace-youtube-discreto.md) — Chrome en escritorio y móvil · v0.21.2
+- **2026-11-25** — [Space Grotesk en la web pública](209-2026-11-25-space-grotesk-web.md) — Chrome en escritorio y móvil · v0.21.1
+- **2026-11-25** — [Plan del editor en vivo](208-2026-11-25-plan-editor-en-vivo.md) — documentación · v0.21.0
+- **2026-11-25** — [Realce del botón de reproducción en los showcases](207-2026-11-25-realce-play-showcases.md) — CSS verificado, revisión visual pendiente · v0.21.0
+- **2026-11-25** — [Esquinas superiores del marco de video](206-2026-11-25-esquinas-superiores-showcases.md) — Chrome con miniatura y reproducción · v0.21.0
+- **2026-11-25** — [Marco redondeado de las muestras de combate](205-2026-11-25-marco-redondeado-showcases.md) — CSS verificado, revisión visual pendiente · v0.21.0
+- **2026-11-25** — [Marco de los showcases sin borde inferior](204-2026-11-25-marco-showcases-sin-borde-inferior.md) — CSS verificado, revisión visual pendiente · v0.21.0
+- **2026-11-25** — [Esquinas y botón de cierre de las muestras de combate](203-2026-11-25-esquinas-y-cierre-showcases.md) — Chrome · v0.21.0
+- **2026-11-25** — [Borde y pie compacto de las muestras de combate](202-2026-11-25-pie-compacto-showcases.md) — escritorio y móvil verificados en Chrome · v0.21.0
+- **2026-11-25** — [Marco y enlace de YouTube en las muestras de combate](201-2026-11-25-marco-youtube-showcases.md) — Chrome con reproducción de YouTube · v0.21.0
+- **2026-11-25** — [Reproducción de showcases dentro de la tarjeta](200-2026-11-25-showcases-en-tarjeta.md) — Chrome con reproducción de YouTube · v0.21.0
+- **2026-11-25** — [Inicio compacto, builds en movimiento y reproductor](199-2026-11-25-inicio-compacto-reproductor.md) — Chrome con Encore y reproducción de YouTube · v0.21.0
+- **2026-11-25** — [Portada de Inicio](198-2026-11-25-portada-inicio.md) — Chrome con Encore y YouTube · v0.21.0
+- **2026-11-25** — [Planificación de Inicio](197-2026-11-25-planificacion-inicio.md) — documentación · v0.20.0
 - **2026-11-25** — [Cierre de Armas en el Death Note](196-2026-11-25-cierre-armas-death-note.md) — documentación · v0.20.0
 - **2026-11-25** — [Revisión del catálogo para publicar 0.20.0](195-2026-11-25-revision-publicacion-0200.md) — alcance revisado · v0.20.0
 - **2026-11-25** — [Portada de armas en móvil vertical](194-2026-11-25-portada-armas-movil.md) — Chrome con Encore en vivo · v0.20.0

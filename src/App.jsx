@@ -3,6 +3,7 @@ import { bootstrap, getCharacters, preloadFirst, weaponIconUrl } from './api.js'
 import CharacterCard from './components/CharacterCard.jsx'
 import FilterBar from './components/FilterBar.jsx'
 import CharacterPage from './components/CharacterPage.jsx'
+import HomePage from './components/HomePage.jsx'
 import WeaponCatalog from './components/WeaponCatalog.jsx'
 import WeaponPage from './components/WeaponPage.jsx'
 import Ambient from './components/Ambient.jsx'
@@ -26,15 +27,20 @@ const LOADER_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
 
 // Texto sin acentos ni mayúsculas para comparar en el buscador.
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const matchesCharacterName = (character, query) =>
+  norm(character.Name).includes(query) || norm(character.EnName).includes(query)
 
 function readRoute() {
   const hash = window.location.hash
   const character = /^#\/personaje\/(\d+)$/.exec(hash)
   const weaponDetail = /^#\/armas\/([^/]*)$/.exec(hash)
+  const characterCatalog = /^#\/personajes\?elemento=([1-6])$/.exec(hash)
   return {
     routeId: character ? Number(character[1]) : null,
+    isHome: hash === '' || hash === '#/',
     isWeapons: hash === '#/armas' || Boolean(weaponDetail),
     weaponId: weaponDetail ? weaponDetail[1] : null,
+    catalogElement: characterCatalog ? Number(characterCatalog[1]) : null,
   }
 }
 
@@ -65,10 +71,11 @@ export default function App() {
   const [state, setState] = useState('loading')
   const [phase, setPhase] = useState(0)
   const [loaderOn, setLoaderOn] = useState(true)
-  const [element, setElement] = useState(null)
+  const [localElement, setLocalElement] = useState(null)
   const [weapon, setWeapon] = useState(null)
   const [query, setQuery] = useState('')
-  const [{ routeId, isWeapons, weaponId }, setRoute] = useState(readRoute)
+  const [{ routeId, isHome, isWeapons, weaponId, catalogElement }, setRoute] = useState(readRoute)
+  const element = catalogElement ?? localElement
   const [weaponFilters, setWeaponFilters] = useState({ query: '', type: null, rarity: null })
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuHidden, setMenuHidden] = useState(false)
@@ -82,11 +89,9 @@ export default function App() {
       .then(async (list) => {
         if (cancelled) return
         setPhase(1)
-        const base = await bootstrap(list, (elementId, url) => {
-          if (!cancelled) setElementIcons((prev) => ({ ...prev, [elementId]: url }))
-        })
+        const base = await bootstrap(list, () => {})
         setPhase(2)
-        await preloadFirst(list.slice(0, EAGER), base)
+        if (!isHome) await preloadFirst(list.slice(0, EAGER), base)
         if (cancelled) return
         setPhase(3)
         setCharacters(list)
@@ -97,7 +102,16 @@ export default function App() {
         if (!cancelled) setState('error')
       })
     return () => { cancelled = true }
-  }, [isWeapons, state])
+  }, [isHome, isWeapons, state])
+
+  useEffect(() => {
+    if (!characters.length) return undefined
+    let cancelled = false
+    bootstrap(characters, (elementId, url) => {
+      if (!cancelled) setElementIcons((prev) => ({ ...prev, [elementId]: url }))
+    })
+    return () => { cancelled = true }
+  }, [characters])
 
   // La pantalla de carga se desvanece y se desmonta cuando la app está lista (o falla).
   useEffect(() => {
@@ -107,8 +121,14 @@ export default function App() {
   }, [state])
 
   useEffect(() => {
-    const onHash = () => {
-      setRoute(readRoute())
+    const onHash = (event) => {
+      const next = readRoute()
+      const previousHash = new URL(event.oldURL).hash
+      if (next.catalogElement != null && (previousHash === '' || previousHash === '#/')) {
+        setWeapon(null)
+        setQuery('')
+      }
+      setRoute(next)
       setMenuOpen(false)
       setMenuHidden(false)
       window.scrollTo(0, 0)
@@ -116,6 +136,13 @@ export default function App() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+
+  function changeElement(value) {
+    setLocalElement(value)
+    if (catalogElement == null) return
+    window.history.replaceState(null, '', value == null ? '#/personajes' : `#/personajes?elemento=${value}`)
+    setRoute(readRoute())
+  }
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 800px)')
@@ -167,7 +194,7 @@ export default function App() {
   const q = norm(query.trim())
   const visible = characters.filter(
     (c) => (element == null || c.Element?.Id === element) && (weapon == null || c.WeaponType?.Id === weapon)
-      && (q === '' || norm(c.Name).includes(q) || norm(c.EnName).includes(q)),
+      && matchesCharacterName(c, q),
   )
 
   return (
@@ -195,11 +222,16 @@ export default function App() {
           <span aria-hidden="true"><i /><i /><i /></span>
         </button>
         <nav className="side-nav" id="site-navigation" aria-label="Secciones">
-          <span className="side-link is-disabled" aria-disabled="true">Inicio <em>Pronto</em></span>
           <a
-            className={`side-link${isWeapons ? '' : ' is-active'}`}
+            className={`side-link${isHome ? ' is-active' : ''}`}
+            href="#/"
+            aria-current={isHome ? 'page' : undefined}
+            onClick={() => setMenuOpen(false)}
+          >Inicio</a>
+          <a
+            className={`side-link${isHome || isWeapons ? '' : ' is-active'}`}
             href="#/personajes"
-            aria-current={!isWeapons && routeId == null ? 'page' : undefined}
+            aria-current={!isHome && !isWeapons && routeId == null ? 'page' : undefined}
             onClick={() => setMenuOpen(false)}
           >Personajes</a>
           <a
@@ -216,10 +248,16 @@ export default function App() {
       </aside>
     <main className="app">
       {routeId == null && <Ambient />}
+      {isHome && (
+        <HomePage characters={characters} elementIcons={elementIcons} elements={elements} status={state} findCharacters={(term) => {
+          const search = norm(term)
+          return characters.filter((character) => matchesCharacterName(character, search))
+        }} />
+      )}
       {isWeapons && (weaponId == null
         ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} />
         : <WeaponPage key={weaponId} weaponId={weaponId} />)}
-      {!isWeapons && loaderOn && (
+      {!isHome && !isWeapons && loaderOn && (
         <div className={`loader${state === 'loading' ? '' : ' is-leaving'}`} role="status" aria-live="polite">
           <div className="loader-rings" aria-hidden="true"><span /><span /><span /></div>
           <div className="loader-particles" aria-hidden="true">
@@ -235,7 +273,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {!isWeapons && state === 'error' && (
+      {!isHome && !isWeapons && state === 'error' && (
         <p className="app-msg">No se pudo conectar con la API. Revisa tu conexión o recarga la página.</p>
       )}
       {!isWeapons && state === 'ok' && routeId != null && (
@@ -248,7 +286,7 @@ export default function App() {
           elementIcons={elementIcons}
         />
       )}
-      {!isWeapons && state === 'ok' && routeId == null && (
+      {!isHome && !isWeapons && state === 'ok' && routeId == null && (
         <>
           {UPCOMING.length > 0 && (
             <section className="upcoming" aria-labelledby="upcoming-title">
@@ -279,7 +317,7 @@ export default function App() {
             count={visible.length}
             total={characters.length}
             onQuery={setQuery}
-            onElement={setElement}
+            onElement={changeElement}
             onWeapon={setWeapon}
           />
           <div className="grid-rule" aria-hidden="true" />
@@ -300,7 +338,7 @@ export default function App() {
           )}
         </>
       )}
-      <footer className="app-footer" role="contentinfo">
+      <footer className={isHome ? 'app-footer app-footer-home' : 'app-footer'} role="contentinfo">
         <div>
           <p className="app-footer-name">
             <img src={`${import.meta.env.BASE_URL}tacet-emblem.png`} alt="" width="24" height="24" />
@@ -310,6 +348,12 @@ export default function App() {
           <p>Wuthering Waves es propiedad de Kuro Games.</p>
         </div>
         <div className="app-footer-actions">
+          {isHome && (
+            <nav className="home-footer-nav" aria-label="Explorar catálogos">
+              <a href="#/personajes">Personajes</a>
+              <a href="#/armas">Armas</a>
+            </nav>
+          )}
           <p>Datos de <a href="https://encore.moe/">Encore</a><span className="app-footer-version"> · v{version}</span></p>
           <button type="button" onClick={() => window.scrollTo(0, 0)}>Volver arriba <span aria-hidden="true">↑</span></button>
         </div>
