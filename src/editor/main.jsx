@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import BuildSections from '../components/BuildSections.jsx'
+import HomeBannerEditor from './HomeBannerEditor.jsx'
 import { supabaseKey, supabaseUrl } from '../build-catalog.js'
 import { loadCatalog, mainStats, subStats } from './catalog.js'
 import { changeTeamRole, draftFrom, maxWeapons, previewBuild, secondaryCost4, teamTitle, toBuild, validateBuild } from './model.js'
@@ -401,8 +402,7 @@ function TeamForm({ value, onChange, catalog, characterId }) {
     </div>} />
 }
 
-async function editorRequest(options, session) {
-  const endpoint = session ? '/api/build-editor' : '/__build-editor/data'
+async function editorRequest(options, session, endpoint = session ? '/api/build-editor' : '/__build-editor/data') {
   const send = () => fetch(endpoint, {
     ...options,
     headers: {
@@ -506,6 +506,10 @@ function Editor({ session, onSignOut, themeControl }) {
   const [status, setStatus] = useState('')
   const [costError, setCostError] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [section, setSection] = useState('builds')
+  const [homeDirty, setHomeDirty] = useState(false)
+  const home = section === 'home'
+  const bannerRequest = useCallback((options) => editorRequest(options, session, '/api/home-banners'), [session])
   useEffect(() => {
     Promise.all([loadCatalog(), editorRequest(undefined, session)]).then(([source, persisted]) => {
       setCatalog(source)
@@ -513,11 +517,11 @@ function Editor({ session, onSignOut, themeControl }) {
     }).catch((error) => setLoadError(error.message || 'No se pudo abrir el editor o cargar Encore.'))
   }, [session])
   useEffect(() => {
-    if (!dirty) return undefined
+    if (!dirty && !homeDirty) return undefined
     const stop = (event) => event.preventDefault()
     window.addEventListener('beforeunload', stop)
     return () => window.removeEventListener('beforeunload', stop)
-  }, [dirty])
+  }, [dirty, homeDirty])
 
   const open = (id, empty = false) => {
     if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return false
@@ -602,15 +606,24 @@ function Editor({ session, onSignOut, themeControl }) {
     <div className="editor-panel">
       <div className="editor-sidebar">
         <nav aria-label="Secciones del editor" className="editor-primary-nav">
-          <button type="button" aria-current="page" disabled={saving || !draft} onClick={returnToBuilds}>Builds</button>
+          <button type="button" aria-current={!home ? 'page' : undefined} disabled={saving} onClick={() => {
+            if (home) setSection('builds')
+            else returnToBuilds()
+          }}>Builds</button>
+          {session && <button type="button" aria-current={home ? 'page' : undefined} disabled={saving}
+            onClick={() => setSection('home')}>Inicio</button>}
         </nav>
-        {catalog && <CharacterList people={catalog.people} selected={characterId} onSelect={open} disabled={saving} />}
+        {catalog && <div className="editor-sidebar-roster" hidden={home}>
+          <CharacterList people={catalog.people} selected={characterId} onSelect={open} disabled={saving} />
+        </div>}
         <AccountBadge session={session} disabled={saving} onSignOut={() => {
-          if (!dirty || window.confirm('¿Descartar los cambios sin guardar?')) onSignOut()
+          if (!(dirty || homeDirty) || window.confirm('¿Descartar los cambios sin guardar?')) onSignOut()
         }} />
       </div>
+      {session && catalog && <HomeBannerEditor active={home} people={catalog.people} characters={catalog.characters}
+        request={bannerRequest} dirty={homeDirty} setDirty={setHomeDirty} />}
       {catalog && (
-      <div className="editor-main">
+      <div className="editor-main" hidden={home}>
         <div className="editor-toolbar">
           <div className="editor-document">
             <h2 id="editor-document-title" tabIndex={-1}>{character?.Name ?? 'Builds'}</h2>
