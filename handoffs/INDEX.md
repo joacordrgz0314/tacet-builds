@@ -1,3 +1,4 @@
+- **2026-11-30** — [Bloques del editor y desplegables adaptables](254-2026-11-30-bloques-editor-y-selectores.md) — Chrome en escritorio y móvil · v0.25.0
 - **2026-11-30** — [Flujo de Builds a todo el ancho y cuenta activa](253-2026-11-30-flujo-builds-editor.md) — Chrome con Encore y publicación simulada · v0.25.0
 - **2026-11-30** — [Temas del editor privado](252-2026-11-30-temas-editor-privado.md) — Chrome a 1440 × 900 y móvil · v0.25.0
 - **2026-11-30** — [Panel del editor privado](251-2026-11-30-diseno-editor-privado.md) — Chrome con Encore y publicación simulada · v0.25.0

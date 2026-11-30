@@ -15,7 +15,7 @@ function Picture({ item }) {
   return item?.icon && <img src={item.icon} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} />
 }
 
-function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen }) {
+function Picker({ label, items, value, onChange, disabled, inline }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [placement, setPlacement] = useState(null)
@@ -27,10 +27,7 @@ function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen 
   useLayoutEffect(() => {
     if (!open) return undefined
     input.current.focus({ preventScroll: true })
-    if (inline) {
-      if (revealOnOpen) revealEditorPanel(toggle.current, menu.current)
-      return undefined
-    }
+    if (inline) return undefined
 
     const viewport = window.visualViewport
     function positionMenu() {
@@ -58,7 +55,7 @@ function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen 
       viewport?.removeEventListener('resize', positionMenu)
       viewport?.removeEventListener('scroll', positionMenu)
     }
-  }, [open, inline, revealOnOpen])
+  }, [open, inline])
 
   const closePicker = () => {
     setOpen(false)
@@ -66,6 +63,19 @@ function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen 
   }
   const selected = items.find(({ id }) => id === value)
   const matches = open ? items.filter(({ name }) => normalize(name).includes(normalize(search.trim()))) : []
+  const selectedName = selected?.name ?? label
+  useLayoutEffect(() => {
+    const names = [
+      toggle.current?.querySelector('.editor-picker-name'),
+      ...(results.current?.querySelectorAll('.editor-picker-name') ?? []),
+    ].filter(Boolean)
+    const measure = (name) => name.toggleAttribute('data-overflow', name.scrollWidth > name.clientWidth)
+    names.forEach(measure)
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver((entries) => entries.forEach(({ target }) => measure(target)))
+    names.forEach((name) => observer.observe(name))
+    return () => observer.disconnect()
+  }, [open, search, selectedName])
   return (
     <div className={inline ? "editor-picker is-inline" : "editor-picker"} onKeyDown={(event) => {
       if (open && event.key === 'Escape') closePicker()
@@ -74,7 +84,9 @@ function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen 
     }}>
       <button type="button" className="editor-picker-toggle" ref={toggle} disabled={disabled} aria-expanded={open}
         onClick={() => { setSearch(''); setOpen(!open) }}>
-        <Picture key={selected?.id} item={selected} /><span>{selected?.name ?? label}</span><span aria-hidden="true">▾</span>
+        <Picture key={selected?.id} item={selected} />
+        <span className="editor-picker-name" title={selectedName}>{selectedName}</span>
+        <span aria-hidden="true">▾</span>
       </button>
       {open && <div ref={menu} className={`editor-picker-menu${!inline && placement?.up ? ' opens-up' : ''}`}
         style={!inline && placement ? { '--picker-results-height': `${placement.height}px` } : undefined}>
@@ -83,7 +95,7 @@ function Picker({ label, items, value, onChange, disabled, inline, revealOnOpen 
         <div ref={results} className="editor-picker-results">
           {matches.map((item) => <button type="button" key={item.id} aria-pressed={item.id === value}
             onClick={() => { onChange(item.id); closePicker() }}>
-            <Picture item={item} /><span className="editor-picker-name">{item.name}</span>
+            <Picture item={item} /><span className="editor-picker-name" title={item.name}>{item.name}</span>
             {item.rarity > 0 && <span className={`editor-picker-stars build-stars rarity-${item.rarity}`} role="img"
               aria-label={`${item.rarity} ${item.rarity === 1 ? 'estrella' : 'estrellas'}`}>{'★'.repeat(item.rarity)}</span>}
           </button>)}
@@ -112,8 +124,8 @@ function revealEditorPanel(heading, panel) {
   })
 }
 
-function OrderedRows({ items, onChange, add, addLabel, limit = Infinity, render, rowTitle }) {
-  const [activeIndex, setActiveIndex] = useState(items.length ? 0 : null)
+function OrderedRows({ items, onChange, add, addLabel, limit = Infinity, render, rowTitle, initiallyOpen = true }) {
+  const [activeIndex, setActiveIndex] = useState(initiallyOpen && items.length ? 0 : null)
   const accordionId = useId()
   const replace = (index, item) => onChange(items.map((current, position) => position === index ? item : current))
   const move = (index, delta) => {
@@ -176,11 +188,11 @@ function Pieces({ value, onChange, max = 5, label = 'Piezas' }) {
   </label>
 }
 
-function SetRows({ value = [], onChange, catalog, revealOnOpen }) {
+function SetRows({ value = [], onChange, catalog, adaptive = false }) {
   return <OrderedRows items={value} onChange={onChange} limit={5} addLabel="Añadir set"
     add={() => ({ id: null, piezas: 1 })}
     render={(entry, update) => <div className="editor-inline">
-      <Picker inline revealOnOpen={revealOnOpen} label="Elegir set" items={catalog} value={entry.id}
+      <Picker inline={!adaptive} label="Elegir set" items={catalog} value={entry.id}
         onChange={(id) => update({ ...entry, id })} />
       <Pieces value={entry.piezas} onChange={(piezas) => update({ ...entry, piezas })} />
     </div>} />
@@ -204,12 +216,17 @@ function EchoForm({ draft, update, catalog, costError }) {
   }, [costError])
   const { ecos, costs } = draft
   const updateEcho = (next) => update({ ecos: next })
-  return <div className="editor-fields">
+  return <div className="editor-fields editor-section-blocks">
     <section className="editor-echo-group">
       <h3>Eco principal y sets</h3>
       <p className="editor-help">Elige un eco y hasta cinco piezas de set. Puedes repartir las piezas entre varios sets.</p>
       <EchoCombination value={ecos} update={updateEcho} catalog={catalog} />
     </section>
+    <details className="editor-echo-group"><summary>Combinaciones alternativas ({ecos.alternativas?.length ?? 0})</summary>
+      <OrderedRows items={ecos.alternativas ?? []} onChange={(alternativas) => updateEcho({ ...ecos, alternativas })}
+        addLabel="Añadir combinación" add={() => ({ sets: [] })}
+        render={(item, change) => <EchoCombination value={item} update={change} catalog={catalog} />} />
+    </details>
     <section className="editor-echo-group">
       <h3 ref={costHeading} tabIndex={-1}>Estadísticas principales</h3>
       {costError && <p className="editor-inline-error" role="alert">{costError}</p>}
@@ -251,12 +268,7 @@ function EchoForm({ draft, update, catalog, costError }) {
             onChange={(event) => change({ ...stat, valor: event.target.value })} /></label>
         </div>} />
     </section>
-    <details className="editor-echo-group"><summary>Combinaciones alternativas ({ecos.alternativas?.length ?? 0})</summary>
-      <OrderedRows items={ecos.alternativas ?? []} onChange={(alternativas) => updateEcho({ ...ecos, alternativas })}
-        addLabel="Añadir combinación" add={() => ({ sets: [] })}
-        render={(item, change) => <EchoCombination value={item} update={change} catalog={catalog} />} />
-    </details>
-    <label className="editor-field">Nota de Ecos (opcional)
+    <label className="editor-field editor-echo-group">Nota de Ecos (opcional)
       <textarea rows={3} value={ecos.nota ?? ''} onChange={(event) => updateEcho({ ...ecos, nota: event.target.value })} />
     </label>
   </div>
@@ -265,16 +277,23 @@ function EchoForm({ draft, update, catalog, costError }) {
 function WeaponsForm({ value, onChange, catalog, character }) {
   const weapons = catalog.weapons.filter(({ type }) => !character?.WeaponType?.Id || type === character.WeaponType.Id)
   const flags = { bp: 'BP', f2p: 'F2P', permanente: 'Permanente' }
-  return <OrderedRows items={value} onChange={onChange} limit={maxWeapons} addLabel="Añadir arma"
+  return <section className="editor-weapon-block" aria-label="Orden de armas">
+    <OrderedRows items={value} onChange={onChange} limit={maxWeapons} addLabel="Añadir arma" initiallyOpen={false}
     add={() => ({ id: null, refinamiento: 'R1' })}
     rowTitle={(weapon, index) => {
-      const name = weapons.find(({ id }) => id === weapon.id)?.name
+      const item = weapons.find(({ id }) => id === weapon.id)
       const label = index === 0 ? 'Arma principal' : `Alternativa ${index}`
       const markers = Object.entries(flags).filter(([field]) => weapon[field]).map(([, text]) => text)
-      return <span className="editor-row-description">
+      return <span className="editor-row-description editor-weapon-row" data-primary={index === 0}>
+        <span className="editor-weapon-icon" aria-hidden="true"><Picture item={item} /></span>
+        <span className="editor-weapon-name">
         <small>{label}</small>
-        <strong>{name ?? 'Elige un arma'}</strong>
-        <span>{[weapon.refinamiento ?? 'R1', ...markers].join(' · ')}</span>
+        <strong>{item?.name ?? 'Elige un arma'}</strong>
+        </span>
+        <span className="editor-weapon-tags">
+          <span>{weapon.refinamiento ?? 'R1'}</span>
+          {markers.map((marker) => <span key={marker}>{marker}</span>)}
+        </span>
       </span>
     }}
     render={(weapon, change, index) => <div className="editor-fields">
@@ -294,6 +313,7 @@ function WeaponsForm({ value, onChange, catalog, character }) {
         )}
       </div>
     </div>} />
+  </section>
 }
 
 function TeamSupports({ team, onChange, catalog }) {
@@ -308,19 +328,17 @@ function TeamSupports({ team, onChange, catalog }) {
     return <div className="editor-fields">
       <Picker label={label} items={catalog.people.filter(({ id }) => !excluded.has(id))}
         value={support.id} disabled={disabled} onChange={(id) => update({ id, sets: [] })} />
-      <SetRows value={support.sets} catalog={catalog.sets} revealOnOpen
+      <SetRows value={support.sets} catalog={catalog.sets} adaptive
         onChange={(sets) => update({ ...support, sets })} />
     </div>
   }
 
-  return <div className="editor-supports">
-    <fieldset className="editor-team-role" data-role="support">
+  return <fieldset className="editor-team-role editor-supports" data-role="support">
       <legend>Apoyo principal</legend>
       {main ? fields(main, (next) => onChange([next, ...alternatives]), 'Elegir apoyo principal', !canChangeMain) : (
         <Picker label="Elegir apoyo principal" items={catalog.people.filter(({ id }) => !team.pair.some((member) => member.id === id))}
           onChange={(id) => onChange([{ id, sets: [] }])} />
       )}
-    </fieldset>
     {main?.id && <details className="editor-support-alternatives" onToggle={(event) => {
       const panel = event.currentTarget
       if (panel.open) revealEditorPanel(panel.firstElementChild, panel)
@@ -330,7 +348,7 @@ function TeamSupports({ team, onChange, catalog }) {
         addLabel="Añadir alternativa" add={() => ({ id: null, sets: [] })}
         render={(support, update) => fields(support, update, 'Elegir apoyo alternativo')} />
     </details>}
-  </div>
+  </fieldset>
 }
 
 function TeamForm({ value, onChange, catalog, characterId }) {
@@ -375,13 +393,11 @@ function TeamForm({ value, onChange, catalog, characterId }) {
             const pair = team.pair.map((item, slot) => position === slot ? { id, sets: [] } : item)
             change({ ...team, pair })
           }} />
-        <SetRows value={member.sets} catalog={catalog.sets} revealOnOpen
+        <SetRows value={member.sets} catalog={catalog.sets} adaptive
           onChange={(sets) => change({ ...team, pair: team.pair.map((item, slot) => position === slot ? { ...item, sets } : item) })} />
-      </fieldset>)}</div>
-      <details className="editor-support-alternatives">
-        <summary>Apoyos{team.supports[0]?.id ? ` · ${names.get(team.supports[0].id) ?? 'Apoyo principal'}` : ''}</summary>
+      </fieldset>)}
         <TeamSupports team={team} onChange={(supports) => change({ ...team, supports })} catalog={catalog} />
-      </details>
+      </div>
     </div>} />
 }
 
