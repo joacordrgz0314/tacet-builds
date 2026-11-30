@@ -636,7 +636,7 @@ body:has(.build-editor) { background: var(--editor-base); }
 .editor-banner-row { padding-bottom: 8px; border-bottom: 1px solid var(--editor-line); }
 .editor-banner-row button:first-child { flex: 1 1 9rem; text-align: start; }
 .editor-banner-row button[aria-pressed="true"] { border-color: var(--editor-selected-line); background: var(--editor-selected); color: var(--editor-selected-text); }
-.editor-banner-row button, .editor-banner-add button, .editor-banner-add select {
+.editor-banner-row button, .editor-banner-add button, .editor-banner-add select, .editor-banner-position button {
   min-height: 40px;
   padding: 5px 10px;
   border: 1px solid var(--editor-line);

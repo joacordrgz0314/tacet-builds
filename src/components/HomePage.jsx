@@ -3,6 +3,7 @@ import { assetUrl, getGameVersion, weaponIconUrl } from '../api.js'
 import { isBuildInPreparation } from '../constants.js'
 import { useBuildCatalog } from '../build-catalog.js'
 import { bannerUrl, useHomeBanners } from '../home-banners.js'
+import FramedBanner from './FramedBanner.jsx'
 import releases from '../data/character-releases.json'
 import showcases from '../data/combat-showcases.json'
 
@@ -18,7 +19,7 @@ function hideImage(event) {
   event.currentTarget.hidden = true
 }
 
-export function Launches({ characters, elementIcons = {}, wallpapers = launchWallpapers, preview = false }) {
+export function Launches({ characters, elementIcons = {}, wallpapers = launchWallpapers, preview = false, onAxesChange }) {
   const builds = useBuildCatalog()
   const [selected, setSelected] = useState(0)
   const [hovered, setHovered] = useState(false)
@@ -125,7 +126,9 @@ export function Launches({ characters, elementIcons = {}, wallpapers = launchWal
             >
               {wallpaper && (
                 <>
-                  <img
+                  {wallpaper.url && wallpaper.zoom != null ? (
+                    <FramedBanner key={wallpaper.url} wallpaper={wallpaper} onAxesChange={onAxesChange} />
+                  ) : <img
                     key={wallpaper.url ?? wallpaper.path}
                     className="home-hero-wallpaper"
                     data-wallpaper={wallpaper.name}
@@ -137,7 +140,7 @@ export function Launches({ characters, elementIcons = {}, wallpapers = launchWal
                     alt=""
                     decoding="async"
                     onError={hideImage}
-                  />
+                  />}
                   {credit && <span className="home-hero-wallpaper-credit">{credit}</span>}
                 </>
               )}

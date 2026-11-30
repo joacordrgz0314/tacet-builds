@@ -1,3 +1,5 @@
+- **2026-11-30** — [Caché de banners durante la navegación](257-2026-11-30-cache-banners-navegacion.md) — Chrome con Supabase simulado · v0.26.0
+- **2026-11-30** — [Encuadre y zoom de banners de Inicio](256-2026-11-30-encuadre-banners.md) — Chrome con publicación simulada · v0.26.0
 - **2026-11-30** — [Banners manuales de Inicio y barra fija del editor](255-2026-11-30-banners-manuales-inicio.md) — Preview real pendiente · v0.26.0
 - **2026-11-30** — [Bloques del editor y desplegables adaptables](254-2026-11-30-bloques-editor-y-selectores.md) — Chrome en escritorio y móvil · v0.25.0
 - **2026-11-30** — [Flujo de Builds a todo el ancho y cuenta activa](253-2026-11-30-flujo-builds-editor.md) — Chrome con Encore y publicación simulada · v0.25.0

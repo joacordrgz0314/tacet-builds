@@ -74,9 +74,12 @@ export default async function handler(request, response) {
     const ids = new Set()
     const pending = []
     for (const value of input.banners) {
-      const { characterId, x, y, flipped, image, credit = '', source = '' } = value ?? {}
+      const { characterId, x, y, flipped, image, zoom, credit = '', source = '' } = value ?? {}
       if (!validId(characterId) || ids.has(characterId) || !percentage(x) || !percentage(y) || typeof flipped !== 'boolean') {
         return reply(400, { error: 'Comprueba los personajes y el encuadre.' })
+      }
+      if (zoom != null && (!Number.isInteger(zoom) || zoom < 100 || zoom > 300)) {
+        return reply(400, { error: 'El zoom debe estar entre 100 % y 300 %.' })
       }
       if (typeof credit !== 'string' || credit.length > 120 || !validSource(source)) {
         return reply(400, { error: 'Comprueba el crédito y el enlace HTTPS de origen.' })
@@ -85,7 +88,8 @@ export default async function handler(request, response) {
       const path = data ? `${characterId}/${randomUUID()}.webp` : stored.get(characterId)
       if (!path || (image != null && !data)) return reply(400, { error: 'Cada banner necesita una imagen WebP válida.' })
       ids.add(characterId)
-      pending.push({ banner: { characterId, path, x, y, flipped, credit: credit.trim(), source }, data })
+      const framing = zoom != null || data ? { zoom: zoom ?? 100 } : {}
+      pending.push({ banner: { characterId, path, x, y, flipped, ...framing, credit: credit.trim(), source }, data })
     }
 
     for (const { banner, data } of pending) {

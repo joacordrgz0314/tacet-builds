@@ -1264,6 +1264,13 @@ a.team-tile:focus-visible {
   object-fit: cover;
 }
 .home-hero-wallpaper[data-wallpaper='lily'] { object-position: 64% top; }
+.home-hero-wallpaper.home-hero-wallpaper-framed {
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
 .home-hero-wallpaper:is([data-wallpaper='suoming'], [data-wallpaper='hsin']) {
   inset-block-start: 0;
   width: calc(100% + var(--wallpaper-side-crop));

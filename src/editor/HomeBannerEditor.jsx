@@ -4,6 +4,7 @@ import { bannerUrl } from '../home-banners.js'
 
 const maximum = 3
 const imageLimit = 512000
+const fullImage = { x: 50, y: 50, zoom: 100 }
 
 async function prepareImage(file) {
   if (!file.type.startsWith('image/') || file.size > 16 * 1024 * 1024) {
@@ -39,6 +40,7 @@ export default function HomeBannerEditor({ active, people, characters, request, 
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
+  const [axes, setAxes] = useState({ horizontal: false, vertical: false })
 
   function applySnapshot(snapshot) {
     setBanners(snapshot.banners ?? [])
@@ -67,7 +69,7 @@ export default function HomeBannerEditor({ active, people, characters, request, 
   const add = () => {
     const characterId = Number(newCharacter)
     if (!characterId || banners.length >= maximum || banners.some((banner) => banner.characterId === characterId)) return
-    change([...banners, { characterId, x: 50, y: 50, flipped: false }])
+    change([...banners, { characterId, ...fullImage, flipped: false }])
     setSelected(characterId)
     setNewCharacter('')
   }
@@ -84,7 +86,7 @@ export default function HomeBannerEditor({ active, people, characters, request, 
     setProblem('')
     try {
       const image = await prepareImage(file)
-      update(characterId, { image })
+      update(characterId, { image, ...fullImage })
     } catch (error) {
       setProblem(error.message)
     } finally {
@@ -102,8 +104,8 @@ export default function HomeBannerEditor({ active, people, characters, request, 
     setPending(true)
     setProblem('')
     try {
-      const content = banners.map(({ characterId, x, y, flipped, image, credit, source }) => ({
-        characterId, x, y, flipped, image: image?.bytes, credit, source: source?.trim(),
+      const content = banners.map(({ characterId, x, y, zoom, flipped, image, credit, source }) => ({
+        characterId, x, y, zoom, flipped, image: image?.bytes, credit, source: source?.trim(),
       }))
       const snapshot = await request({
         method: 'PUT',
@@ -171,15 +173,24 @@ export default function HomeBannerEditor({ active, people, characters, request, 
         </div>
         {previewUrl && previewCharacter ? <>
           <div className="editor-banner-position">
-            <label>Horizontal <input type="range" min="0" max="100" value={selectedBanner.x} disabled={pending}
-              onChange={(event) => update(selectedBanner.characterId, { x: Number(event.target.value) })} /></label>
-            <label>Vertical <input type="range" min="0" max="100" value={selectedBanner.y} disabled={pending}
-              onChange={(event) => update(selectedBanner.characterId, { y: Number(event.target.value) })} /></label>
+            {selectedBanner.zoom != null && <>
+              <label>Zoom <input type="range" min="100" max="300" value={selectedBanner.zoom} disabled={pending}
+                onChange={(event) => update(selectedBanner.characterId, { zoom: Number(event.target.value) })} />
+                <output>{selectedBanner.zoom} %</output>
+              </label>
+              <label>Horizontal <input type="range" min="0" max="100" value={selectedBanner.x} disabled={pending || !axes.horizontal}
+                onChange={(event) => update(selectedBanner.characterId, { x: Number(event.target.value) })} /></label>
+              <label>Vertical <input type="range" min="0" max="100" value={selectedBanner.y} disabled={pending || !axes.vertical}
+                onChange={(event) => update(selectedBanner.characterId, { y: Number(event.target.value) })} /></label>
+            </>}
+            <button type="button" disabled={pending} onClick={() => update(selectedBanner.characterId, fullImage)}>
+              {selectedBanner.zoom == null ? 'Usar imagen completa' : 'Restablecer encuadre'}
+            </button>
             <label><input type="checkbox" checked={selectedBanner.flipped} disabled={pending}
               onChange={(event) => update(selectedBanner.characterId, { flipped: event.target.checked })} /> Voltear horizontalmente</label>
           </div>
           <div className="app home-page">
-            <Launches key={selectedBanner.characterId} characters={[previewCharacter]} preview
+            <Launches key={selectedBanner.characterId} characters={[previewCharacter]} preview onAxesChange={setAxes}
               wallpapers={{ [selectedBanner.characterId]: { ...selectedBanner, url: previewUrl } }} />
           </div>
         </> : <p>Elige una imagen para previsualizar el banner.</p>}
