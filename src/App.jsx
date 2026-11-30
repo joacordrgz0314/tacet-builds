@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { bootstrap, getCharacters, preloadFirst, weaponIconUrl } from './api.js'
+import { getCharacters, getSpanishCharacters, loadElementIcons, weaponIconUrl } from './api.js'
 import CharacterCard from './components/CharacterCard.jsx'
 import FilterBar from './components/FilterBar.jsx'
 import CharacterPage from './components/CharacterPage.jsx'
@@ -9,8 +9,16 @@ import WeaponPage from './components/WeaponPage.jsx'
 import Ambient from './components/Ambient.jsx'
 import { version } from '../package.json'
 
-// Cuántas tarjetas se precargan antes de mostrar la grilla; el resto carga diferida.
-const EAGER = 14
+const EAGER = 7
+const VISIT_KEY = 'wuwa-builds:visited'
+
+function isFirstVisit() {
+  try {
+    return localStorage.getItem(VISIT_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
 
 const UPCOMING = [
   { name: 'Anna', elementId: 2, element: 'Fusión', weapon: 'Rectificador' },
@@ -66,11 +74,11 @@ function UpcomingDetail({ label, icon }) {
 
 export default function App() {
   const [characters, setCharacters] = useState([])
-  const [artBase, setArtBase] = useState('')
   const [elementIcons, setElementIcons] = useState({})
   const [state, setState] = useState('loading')
-  const [phase, setPhase] = useState(0)
-  const [loaderOn, setLoaderOn] = useState(true)
+  const [loaderOn, setLoaderOn] = useState(isFirstVisit)
+  const [loaderLeaving, setLoaderLeaving] = useState(false)
+  const [weaponReady, setWeaponReady] = useState(false)
   const [localElement, setLocalElement] = useState(null)
   const [weapon, setWeapon] = useState(null)
   const [query, setQuery] = useState('')
@@ -82,43 +90,47 @@ export default function App() {
   const menuButton = useRef(null)
 
   useEffect(() => {
-    if (isWeapons || state !== 'loading') return undefined
-    let cancelled = false
-    setPhase(0)
-    getCharacters()
-      .then(async (list) => {
-        if (cancelled) return
-        setPhase(1)
-        const base = await bootstrap(list, () => {})
-        setPhase(2)
-        if (!isHome) await preloadFirst(list.slice(0, EAGER), base)
-        if (cancelled) return
-        setPhase(3)
-        setCharacters(list)
-        setArtBase(base)
-        setState('ok')
-      })
-      .catch(() => {
-        if (!cancelled) setState('error')
-      })
-    return () => { cancelled = true }
-  }, [isHome, isWeapons, state])
+    if (isWeapons) return undefined
+    let active = true
 
-  useEffect(() => {
-    if (!characters.length) return undefined
-    let cancelled = false
-    bootstrap(characters, (elementId, url) => {
-      if (!cancelled) setElementIcons((prev) => ({ ...prev, [elementId]: url }))
+    getCharacters().then((list) => {
+      if (active) setCharacters(list)
+    }).catch(() => {})
+
+    getSpanishCharacters().then((list) => {
+      if (!active) return
+      setCharacters((current) => current.length ? current : list)
+      setState('ok')
+      loadElementIcons(list, (id, icon) => {
+        if (active) setElementIcons((current) => current[id] === icon ? current : { ...current, [id]: icon })
+      })
+    }).catch(() => {
+      if (active) setState('error')
     })
-    return () => { cancelled = true }
-  }, [characters])
 
-  // La pantalla de carga se desvanece y se desmonta cuando la app está lista (o falla).
+    return () => { active = false }
+  }, [isWeapons])
+
   useEffect(() => {
-    if (state === 'loading') return undefined
-    const t = setTimeout(() => setLoaderOn(false), 800)
-    return () => clearTimeout(t)
-  }, [state])
+    if (!loaderOn) return
+    try {
+      localStorage.setItem(VISIT_KEY, '1')
+    } catch {
+      // Si el navegador bloquea el almacenamiento, la visita sigue normalmente.
+    }
+  }, [loaderOn])
+
+  const pageReady = isWeapons ? weaponReady : state !== 'loading'
+  useEffect(() => {
+    if (loaderOn && pageReady) setLoaderLeaving(true)
+  }, [loaderOn, pageReady])
+
+  useEffect(() => {
+    if (!loaderOn || !loaderLeaving) return undefined
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 700
+    const timer = setTimeout(() => setLoaderOn(false), duration)
+    return () => clearTimeout(timer)
+  }, [loaderOn, loaderLeaving])
 
   useEffect(() => {
     const onHash = (event) => {
@@ -192,10 +204,10 @@ export default function App() {
     [characters],
   )
   const q = norm(query.trim())
-  const visible = characters.filter(
+  const visible = useMemo(() => characters.filter(
     (c) => (element == null || c.Element?.Id === element) && (weapon == null || c.WeaponType?.Id === weapon)
       && matchesCharacterName(c, q),
-  )
+  ), [characters, element, weapon, q])
 
   return (
     <div className="shell">
@@ -255,10 +267,10 @@ export default function App() {
         }} />
       )}
       {isWeapons && (weaponId == null
-        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} />
-        : <WeaponPage key={weaponId} weaponId={weaponId} />)}
-      {!isHome && !isWeapons && loaderOn && (
-        <div className={`loader${state === 'loading' ? '' : ' is-leaving'}`} role="status" aria-live="polite">
+        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} onReady={setWeaponReady} />
+        : <WeaponPage key={weaponId} weaponId={weaponId} onReady={setWeaponReady} />)}
+      {loaderOn && (
+        <div className={`loader${loaderLeaving ? ' is-leaving' : ''}`} role="status" aria-live="polite">
           <div className="loader-rings" aria-hidden="true"><span /><span /><span /></div>
           <div className="loader-particles" aria-hidden="true">
             {LOADER_PARTICLES.map((p, i) => <span key={i} style={p} />)}
@@ -266,12 +278,15 @@ export default function App() {
           <div className="loader-center">
             <p className="loader-title"><span>Tacet Builds</span><span>Guías de Wuthering Waves</span></p>
             <div className="loader-bar" aria-hidden="true">
-              <span style={{ transform: `scaleX(${0.08 + phase * 0.3})` }} />
+              <span style={{ transform: `scaleX(${loaderLeaving ? 1 : 0.38})` }} />
             </div>
-            <p className="loader-sub">Cargando personajes…</p>
+            <p className="loader-sub">{isWeapons ? 'Cargando armas…' : isHome ? 'Cargando Inicio…' : 'Cargando personajes…'}</p>
             <p className="loader-note">La primera vez puede tardar un poco</p>
           </div>
         </div>
+      )}
+      {!isHome && !isWeapons && state === 'loading' && (
+        <p className="app-msg catalog-loading" role={loaderOn ? undefined : 'status'} aria-hidden={loaderOn || undefined}>Cargando personajes…</p>
       )}
       {!isHome && !isWeapons && state === 'error' && (
         <p className="app-msg">No se pudo conectar con la API. Revisa tu conexión o recarga la página.</p>
@@ -281,7 +296,6 @@ export default function App() {
           key={routeId}
           character={characters.find((c) => c.Id === routeId)}
           characters={characters}
-          base={artBase}
           elementIcon={elementIcons[characters.find((c) => c.Id === routeId)?.Element?.Id]}
           elementIcons={elementIcons}
         />
@@ -329,7 +343,6 @@ export default function App() {
                 <CharacterCard
                   key={c.Id}
                   character={c}
-                  base={artBase}
                   elementIcon={elementIcons[c.Element?.Id]}
                   lazy={i >= EAGER}
                 />

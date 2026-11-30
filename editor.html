@@ -3,7 +3,26 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Editor de fichas · WuWa Builds</title>
+    <meta name="color-scheme" content="light dark">
+    <title>Editor · Tacet Builds</title>
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <script>
+      (() => {
+        let choice = 'system'
+        try {
+          const saved = localStorage.getItem('tacet-builds:editor-theme')
+          if (saved === 'light' || saved === 'dark') choice = saved
+        } catch {}
+        const root = document.documentElement
+        root.dataset.editorThemeChoice = choice
+        root.dataset.editorTheme = choice === 'system'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : choice
+        root.style.colorScheme = root.dataset.editorTheme
+      })()
+    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;display=swap">
   </head>
   <body>
     <div id="editor-root"></div>

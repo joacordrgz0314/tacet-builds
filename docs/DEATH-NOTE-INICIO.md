@@ -1,12 +1,22 @@
 # Death Note · Inicio
 
-**25 de noviembre de 2026 · Rama `feat/inicio` · Versión local `0.21.0`**
+**29 de noviembre de 2026 · Diseño aprobado · Versión `0.24.2` integrada en `main`**
 
-## Objetivo
+## Estado al cierre
+
+Inicio se integró en `main` mediante el merge `03dc3bd`, que incluye el commit `3fe1fd8` y la actualización de la build de Zani. El estado de producción se comprueba por separado.
+
+- **Buscador.** Busca por nombre en español o inglés y abre las coincidencias en un desplegable. A la derecha se muestra la versión pública del juego consultada en Encore cuando el dato está disponible. [Buscador y versión](../handoffs/244-2026-11-29-buscador-version-ritmo-inicio.md)
+- **Últimos lanzamientos.** Los tres estrenos disponibles más recientes rotan cada cinco segundos con fundido del arte y entrada del texto desde la izquierda. La versión pública usa el color del elemento. En desarrollo, Lily, Suoming y Hsin pueden mostrar sus JPG bajo `local-preview/`, carpeta ignorada por Git. Las copias WebP públicas se retiraron y la autorización de reutilización sigue sin confirmarse. [Fondos locales](../handoffs/246-2026-11-29-fondos-lanzamientos-solo-local.md)
+- **Últimas builds actualizadas.** Seis tarjetas fijas alineadas a la izquierda, ordenadas por fecha y hora de edición. La tarjeta muestra la fecha y desvanece los nombres largos. [Alineación de las builds](../handoffs/228-2026-11-26-builds-recientes-alineadas-izquierda.md)
+- **Build destacada y consejos.** Se elige el estreno más reciente con build completa que quede fuera del carrusel. Los consejos de Armas, Ecos, Equipos y Materiales comparten un selector que conserva la altura al cambiar de tema. [Selección automática](../handoffs/237-2026-11-29-build-destacada-automatica.md) · [Consejos](../handoffs/241-2026-11-29-consejos-build-subrayado.md)
+- **Muestras de combate y cierre.** Se muestran tres videos de YouTube con reproducción integrada. «Explora por elemento» cierra Inicio con seis accesos al catálogo filtrado y un título centrado entre líneas. El pie conserva los accesos a Personajes y Armas. [Marco de video en móvil](../handoffs/234-2026-11-29-marco-video-movil.md) · [Accesos por elemento](../handoffs/243-2026-11-29-explora-por-elemento.md) · [Título centrado](../handoffs/245-2026-11-29-titulo-elementos-centrado.md)
+
+## Objetivo original
 
 Inicio será la portada de Tacet Builds. Debe mostrar los personajes recién lanzados, ayudar a encontrar una build y dar visibilidad a las fichas que se actualizan con el tiempo.
 
-## Primera versión
+## Plan original de la primera versión
 
 1. **Últimos lanzamientos.** Carrusel compacto con hasta tres personajes ya lanzados, según el orden de `src/data/character-releases.json` y su disponibilidad en Encore. Cada diapositiva muestra un recorte del arte, el nombre, el elemento, el tipo de arma y «Ver ficha». El icono del personaje sirve de respaldo. Si la build está en preparación, se indica como en el catálogo. Al añadir un personaje con su fecha y tenerlo disponible en Encore, el carrusel se actualiza sin mantener una segunda lista. El avance es manual, mediante botones, teclado y gestos en móvil.
 2. **Explorar.** Accesos visibles a Personajes y Armas. La búsqueda rápida y los accesos por elemento se pueden evaluar cuando esté lista la navegación básica.
@@ -21,7 +31,7 @@ El contenido se ordena por su función. El carrusel ocupa el primer plano, los a
 - [x] Activar Inicio en `#/` y como destino de la URL sin hash. Se mantienen las rutas propias de Personajes, Armas y sus fichas.
 - [x] Implementar el carrusel y los accesos al catálogo.
 - [x] Incorporar la fila de builds recientes y los tres showcases oficiales.
-- [ ] Evaluar si conviene trasladar «Próximamente» desde Personajes cuando haya anuncios concretos para Inicio.
+- [x] Mantener «Próximamente» en Personajes. Inicio quedó aprobado con esa distribución.
 
 La planificación partió de `0.20.0`. La portada pública nueva sube a `0.21.0`. [Handoff](../handoffs/198-2026-11-25-portada-inicio.md)
 

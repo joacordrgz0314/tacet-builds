@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl, getGameVersion, weaponIconUrl } from '../api.js'
 import { isBuildInPreparation } from '../constants.js'
-import builds from '../data/builds.json'
+import { useBuildCatalog } from '../build-catalog.js'
+import { bannerUrl, useHomeBanners } from '../home-banners.js'
+import FramedBanner from './FramedBanner.jsx'
 import releases from '../data/character-releases.json'
 import showcases from '../data/combat-showcases.json'
 
@@ -17,7 +19,8 @@ function hideImage(event) {
   event.currentTarget.hidden = true
 }
 
-function Launches({ characters, elementIcons }) {
+export function Launches({ characters, elementIcons = {}, wallpapers = launchWallpapers, preview = false, onAxesChange }) {
+  const builds = useBuildCatalog()
   const [selected, setSelected] = useState(0)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -29,7 +32,7 @@ function Launches({ characters, elementIcons }) {
   const interacting = hovered || focused
 
   useEffect(() => {
-    if (count < 2 || interacting) return
+    if (preview || count < 2 || interacting) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let timer
     const schedule = () => {
@@ -46,7 +49,7 @@ function Launches({ characters, elementIcons }) {
       motion.removeEventListener('change', schedule)
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [count, interacting, selected])
+  }, [count, interacting, selected, preview])
 
   function move(step, focus = false) {
     const next = (current + step + count) % count
@@ -97,7 +100,7 @@ function Launches({ characters, elementIcons }) {
                 <div className={`home-hero-details${active ? ' is-active' : ''}`} key={entry.Id} aria-hidden={!active}>
                   <h3 className="home-hero-name">{entry.Name}</h3>
                   <ul className="char-page-tags home-hero-tags">
-                    <li>{elementIcon && <img src={elementIcon} alt="" onError={hideImage} />}{entry.Element?.Name}</li>
+                    <li><span className="home-hero-element" aria-hidden="true">{elementIcon && <img src={elementIcon} alt="" onError={hideImage} />}</span>{entry.Element?.Name}</li>
                     <li>{weaponIcon && <img src={weaponIcon} alt="" onError={hideImage} />}{entry.WeaponType?.Name}</li>
                   </ul>
                   {isBuildInPreparation(builds[entry.Id], entry.Id) && (
@@ -107,13 +110,14 @@ function Launches({ characters, elementIcons }) {
               )
             })}
           </div>
-          <a className="home-primary-link" href={`#/personaje/${character.Id}`}>
+          {preview ? <span className="home-primary-link">Ver ficha</span> : <a className="home-primary-link" href={`#/personaje/${character.Id}`}>
             <span>Ver ficha</span>
             <span className="home-primary-link-arrow" aria-hidden="true"><span>→</span></span>
-          </a>
+          </a>}
         </div>
         {characters.map((entry, index) => {
-          const wallpaper = launchWallpapers[entry.Id]
+          const wallpaper = wallpapers[entry.Id]
+          const credit = wallpaper?.url ? wallpaper.credit : '© Kuro Games. Todos los derechos reservados.'
           return (
             <div
               className={`home-hero-media elem-${entry.Element?.Id}${index === current ? ' is-active' : ''}`}
@@ -122,15 +126,22 @@ function Launches({ characters, elementIcons }) {
             >
               {wallpaper && (
                 <>
-                  <img
+                  {wallpaper.url && wallpaper.zoom != null ? (
+                    <FramedBanner key={wallpaper.url} wallpaper={wallpaper} onAxesChange={onAxesChange} />
+                  ) : <img
+                    key={wallpaper.url ?? wallpaper.path}
                     className="home-hero-wallpaper"
                     data-wallpaper={wallpaper.name}
-                    src={`${import.meta.env.BASE_URL}${wallpaper.path}`}
+                    src={wallpaper.url ?? `${import.meta.env.BASE_URL}${wallpaper.path}`}
+                    style={wallpaper.url ? {
+                      objectPosition: `${wallpaper.flipped ? 100 - wallpaper.x : wallpaper.x}% ${wallpaper.y}%`,
+                      transform: wallpaper.flipped ? 'scaleX(-1)' : undefined,
+                    } : undefined}
                     alt=""
                     decoding="async"
                     onError={hideImage}
-                  />
-                  <span className="home-hero-wallpaper-credit">© Kuro Games. Todos los derechos reservados.</span>
+                  />}
+                  {credit && <span className="home-hero-wallpaper-credit">{credit}</span>}
                 </>
               )}
             </div>
@@ -162,7 +173,8 @@ function Launches({ characters, elementIcons }) {
   )
 }
 
-function RecentBuilds({ characters, elementIcons }) {
+function RecentBuilds({ characters, elementIcons, loading }) {
+  const builds = useBuildCatalog()
   const grid = useRef(null)
   const recent = characters.flatMap((character) => {
     const build = builds[character.Id]
@@ -188,6 +200,16 @@ function RecentBuilds({ characters, elementIcons }) {
     return () => observer.disconnect()
   }, [characters])
 
+  if (loading) {
+    return (
+      <section className="home-section" aria-hidden="true">
+        <h2>Últimas builds actualizadas</h2>
+        <ul className="home-builds home-build-placeholders">
+          {Array.from({ length: 6 }, (_, index) => <li key={index} />)}
+        </ul>
+      </section>
+    )
+  }
   if (!recent.length) return null
 
   return (
@@ -396,12 +418,13 @@ const firstSteps = [
   { title: 'Materiales', advice: 'Revisa los materiales de ascensión y de habilidades para saber qué reunir primero.' },
 ]
 
-function BuildDiscovery({ featured }) {
+function BuildDiscovery({ featured, loading }) {
   const [step, setStep] = useState(0)
   const portrait = assetUrl(featured?.RoleHeadIcon)
 
   return (
     <div className="home-build-discovery">
+      {loading && <section className="home-featured home-featured-placeholder" aria-hidden="true" />}
       {featured && (
         <section className="home-featured" aria-labelledby="home-featured-title">
           <div className="home-featured-copy">
@@ -432,23 +455,31 @@ function BuildDiscovery({ featured }) {
 }
 
 export default function HomePage({ characters, elementIcons, elements, status, findCharacters }) {
+  const builds = useBuildCatalog()
+  const banners = useHomeBanners()
   const today = new Date().toISOString().slice(0, 10)
   const launched = characters
     .filter(({ Id }) => launchDate.has(Id) && launchDate.get(Id) <= today)
     .sort((a, b) => launchDate.get(b.Id).localeCompare(launchDate.get(a.Id)))
-  const latest = launched.slice(0, 3)
-  const featured = launched.slice(latest.length).find(({ Id }) => builds[Id] && !isBuildInPreparation(builds[Id], Id))
+  const latest = banners === null ? launched.slice(0, 3)
+    : (banners ?? []).map(({ characterId }) => characters.find(({ Id }) => Id === characterId)).filter(Boolean)
+  const wallpapers = banners && Object.fromEntries(banners.map((banner) => [
+    banner.characterId, { ...banner, url: bannerUrl(banner.path) },
+  ]))
+  const featured = launched.find(({ Id }) => !latest.some((entry) => entry.Id === Id)
+    && builds[Id] && !isBuildInPreparation(builds[Id], Id))
 
   return (
     <div className="home-page">
       <HomeIntro findCharacters={findCharacters} status={status} />
-      {latest.length > 0 ? <Launches characters={latest} elementIcons={elementIcons} /> : (
-        <p className="app-msg home-launch-status" role={status === 'error' ? 'alert' : 'status'}>
-          {status === 'loading' ? 'Cargando lanzamientos…' : status === 'error' ? 'No se pudieron cargar los lanzamientos.' : 'Todavía no hay lanzamientos disponibles.'}
+      {latest.length > 0 ? <Launches characters={latest} elementIcons={elementIcons} wallpapers={wallpapers ?? undefined} /> : (
+        (banners === null || banners === undefined || (banners.length > 0 && status === 'loading')) &&
+        <p className={`app-msg home-launch-status${status === 'loading' || banners === undefined ? ' is-loading' : ''}`} role={status === 'error' ? 'alert' : 'status'}>
+          {status === 'loading' || banners === undefined ? 'Cargando lanzamientos…' : status === 'error' ? 'No se pudieron cargar los lanzamientos.' : 'Todavía no hay lanzamientos disponibles.'}
         </p>
       )}
-      <RecentBuilds characters={characters} elementIcons={elementIcons} />
-      <BuildDiscovery featured={featured} />
+      <RecentBuilds characters={characters} elementIcons={elementIcons} loading={status === 'loading'} />
+      <BuildDiscovery featured={featured} loading={status === 'loading'} />
       <CombatShowcases />
       {elements.length > 0 && (
         <section className="home-section home-element-section" aria-labelledby="home-elements-title">

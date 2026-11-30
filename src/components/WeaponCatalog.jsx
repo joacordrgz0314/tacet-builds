@@ -1,28 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getWeapons, weaponIconUrl } from '../api.js'
-import builds from '../data/builds.json'
+import { useBuildCatalog } from '../build-catalog.js'
 import releases from '../data/character-releases.json'
 import ScrollableRow from './ScrollableRow.jsx'
 
 const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const characterOrder = Object.keys(releases).sort().reverse().flatMap((date) => releases[date])
-const signatureOrder = new Map(
+const getSignatureOrder = (personalWeapons) => new Map(
   characterOrder.slice(0, characterOrder.indexOf(1404) + 1)
     .flatMap((characterId, position) => {
       // El Errante Aero comparte arma entre sus dos variantes. Basta su primera aparición.
-      const weaponId = builds._armaPersonal[characterId] ?? (characterId === 1406 ? 21020046 : null)
+      const weaponId = personalWeapons?.[characterId] ?? (characterId === 1406 ? 21020046 : null)
       return weaponId == null ? [] : [[weaponId, position]]
     }),
 )
 
-function compareWeapons(a, b) {
+function compareWeapons(a, b, signatureOrder) {
   return b.QualityId - a.QualityId
     || (signatureOrder.get(a.Id) ?? characterOrder.length) - (signatureOrder.get(b.Id) ?? characterOrder.length)
     || a.Name.localeCompare(b.Name, 'es')
 }
 
-export default function WeaponCatalog({ filters, onFilterChange }) {
-  const [weapons, setWeapons] = useState(null)
+export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
+  const { _armaPersonal: personalWeapons } = useBuildCatalog()
+  const [source, setWeapons] = useState(null)
+  const weapons = useMemo(() => {
+    const signatureOrder = getSignatureOrder(personalWeapons)
+    return source && [...source.values()].sort((a, b) => compareWeapons(a, b, signatureOrder))
+  }, [source, personalWeapons])
   const [error, setError] = useState(false)
   const { query, type, rarity } = filters
   function changeFilter(key, value) {
@@ -33,12 +38,16 @@ export default function WeaponCatalog({ filters, onFilterChange }) {
     let active = true
     getWeapons().then((result) => {
       if (!active) return
-      setWeapons([...result.values()].sort(compareWeapons))
+      setWeapons(result)
     }).catch(() => {
       if (active) setError(true)
     })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (weapons || error) onReady?.(true)
+  }, [weapons, error, onReady])
 
   const types = [...new Map(weapons?.map(({ Type, TypeName, TypeIcon }) => [Type, {
     id: Type,

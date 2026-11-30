@@ -1,6 +1,12 @@
 # Death Note · Editor en vivo
 
-**25 de noviembre de 2026 · Plan para después de terminar la web**
+**29 de noviembre de 2026 · Rama `feat/editor-en-vivo` · Versión base `0.24.2`**
+
+## Punto de partida
+
+Inicio quedó aprobado en `0.24.2` e integrado en `main` mediante `03dc3bd`. La rama del editor parte de ese cierre. [Estado de Inicio](DEATH-NOTE-INICIO.md)
+
+La primera entrega busca completar un flujo de principio a fin. Entrar a una URL privada, editar una build existente y publicarla desde el navegador. La ficha y «Últimas builds actualizadas» deben reflejar el cambio al volver a cargar, sin iniciar `pnpm dev` ni desplegar por cada publicación. La elección del alojamiento, el almacenamiento y el acceso privado sigue pendiente. Los fondos y las muestras se incorporarán después de verificar este flujo.
 
 ## Objetivo
 
