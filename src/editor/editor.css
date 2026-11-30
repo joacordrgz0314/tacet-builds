@@ -217,22 +217,6 @@
 .editor-echo-group[open] > summary { margin-bottom: 6px; }
 .editor-status { color: var(--editor-muted); font-size: .9rem; }
 .editor-status[data-error="true"] { color: var(--gold); }
-.editor-mobile-view { display: none; }
-
-@media (max-width: 920px) {
-  .editor-workspace[data-preview="true"] .editor-editing,
-  .editor-workspace[data-preview="false"] .editor-preview { display: none; }
-  .editor-mobile-view {
-    display: inline-block;
-    min-height: 44px;
-    padding: 5px 10px;
-    font: inherit;
-    color: var(--editor-accent);
-    background: var(--editor-surface);
-    border: 1px solid var(--editor-line);
-    border-radius: 5px;
-  }
-}
 /* El color acompaña la etiqueta de la sección, el coste o el rol. */
 [data-section="armas"], .editor-cost[data-cost="4"], .editor-team-role[data-role="main"], .editor-role-options [data-role="main"] {
   --field-accent: var(--gold);
@@ -248,7 +232,7 @@
   border-color: var(--field-accent);
   background: color-mix(in srgb, var(--field-accent) 10%, var(--editor-base));
 }
-.editor-cost h3, .editor-form .editor-team-role > legend { color: var(--field-accent); }
+.editor-form .editor-team-role > legend { color: var(--field-accent); }
 
 
 .editor-workspace .editor-preview { border-top-color: var(--field-accent); }
@@ -290,7 +274,7 @@
   border-color: color-mix(in srgb, var(--editor-text) 45%, var(--editor-line));
   background: color-mix(in srgb, var(--editor-text) 5%, var(--editor-base));
 }
-.editor-header a, .editor-mobile-view { font-weight: 600; }
+.editor-header a { font-weight: 600; }
 .build-editor :where(.editor-form, .editor-toolbar) :where(input, textarea)::placeholder {
   color: var(--editor-muted);
   opacity: .82;
@@ -448,4 +432,123 @@ body:has(.build-editor) { background: var(--editor-base); }
   .editor-roster-list { max-height: 38dvh; }
   .editor-toolbar { position: sticky; top: 0; }
   .editor-toolbar-actions { flex: 1 1 auto; }
+}
+
+/* Área de trabajo a todo el ancho. */
+.editor-dashboard { width: 100%; }
+.editor-dashboard .editor-panel { grid-template-columns: clamp(190px, 17vw, 252px) minmax(0, 1fr); }
+.editor-sidebar {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: calc(100dvh - 101px);
+  overflow: hidden;
+  border: 1px solid var(--editor-line);
+  border-radius: 9px;
+  background: var(--editor-surface);
+}
+.editor-primary-nav { padding: 10px 12px 6px; }
+.editor-primary-nav button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--editor-selected);
+  color: var(--editor-selected-text);
+  font: inherit;
+  font-weight: 650;
+  text-align: start;
+}
+.editor-primary-nav button:disabled { opacity: 1; }
+.editor-sidebar .editor-roster {
+  position: static;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+}
+.editor-roster-content { display: flex; flex-direction: column; min-height: 0; }
+.editor-sidebar .editor-roster-list { max-height: none; min-height: 0; }
+.editor-account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--editor-line);
+  color: var(--editor-muted);
+  font-size: .84rem;
+}
+.editor-account-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--editor-selected);
+  color: var(--editor-selected-text);
+  font-weight: 700;
+}
+.editor-account-details { display: grid; min-width: 0; gap: 2px; }
+.editor-account-details strong, .editor-account-details span { overflow-wrap: anywhere; }
+.editor-account-details strong { color: var(--editor-text); }
+.editor-account-details button {
+  justify-self: start;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--editor-accent);
+  font: inherit;
+  text-decoration: underline;
+}
+.editor-dashboard .editor-workspace { grid-template-columns: minmax(0, 1fr); }
+.editor-workspace[data-preview="open"] .editor-editing { display: none; }
+.editor-workspace[data-preview="open"] .editor-preview { position: static; max-height: none; overflow: visible; }
+.editor-preview-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor-preview-actions button {
+  min-height: 38px;
+  padding: 5px 9px;
+  border: 1px solid var(--editor-line);
+  border-radius: 5px;
+  background: var(--editor-surface);
+  color: var(--editor-accent);
+  font: inherit;
+}
+.editor-tab-count { color: var(--editor-muted); font-size: .84em; }
+.editor-echo-group h3 { margin: 0 0 8px; font-size: 1rem; }
+.editor-echo-group { padding-block: 12px 16px; }
+.editor-cost-grid, .editor-team-pair { display: grid; gap: 12px; }
+.editor-cost-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.editor-team-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.editor-cost-grid .editor-cost {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--editor-line);
+  border-radius: 6px;
+  background: var(--editor-base);
+}
+.editor-cost h4 { margin: 0 0 8px; color: var(--field-accent); font-size: .92rem; }
+.editor-row-description { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; text-align: start; }
+.editor-row-description small, .editor-row-description > span { color: var(--editor-muted); font-size: .84rem; }
+
+@media (min-width: 1150px) {
+  .editor-dashboard .editor-workspace[data-preview="pinned"] { grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); }
+}
+@media (max-width: 1149px) {
+  .editor-pin-preview, .editor-workspace[data-preview="pinned"] .editor-editing { display: none; }
+  .editor-workspace[data-preview="pinned"] .editor-preview { position: static; max-height: none; overflow: visible; }
+}
+@media (max-width: 920px) {
+  .editor-dashboard .editor-panel { grid-template-columns: minmax(0, 1fr); }
+  .editor-sidebar { position: static; height: auto; }
+  .editor-sidebar .editor-roster-list { max-height: 38dvh; }
+  .editor-account { padding: 8px 12px; }
 }

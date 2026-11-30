@@ -198,35 +198,30 @@ function EchoCombination({ value, update, catalog }) {
 }
 
 function EchoForm({ draft, update, catalog, costError }) {
-  const group = useId()
-  const costDetails = useRef(null)
+  const costHeading = useRef(null)
   useEffect(() => {
-    if (costError && costDetails.current) costDetails.current.open = true
+    if (costError) costHeading.current?.focus()
   }, [costError])
   const { ecos, costs } = draft
   const updateEcho = (next) => update({ ecos: next })
   return <div className="editor-fields">
-    <details open name={group} className="editor-echo-group">
-      <summary>Eco principal y sets</summary>
+    <section className="editor-echo-group">
+      <h3>Eco principal y sets</h3>
       <p className="editor-help">Elige un eco y hasta cinco piezas de set. Puedes repartir las piezas entre varios sets.</p>
       <EchoCombination value={ecos} update={updateEcho} catalog={catalog} />
-    </details>
-    <details name={group} className="editor-echo-group"><summary>Combinaciones alternativas</summary>
-      <OrderedRows items={ecos.alternativas ?? []} onChange={(alternativas) => updateEcho({ ...ecos, alternativas })}
-        addLabel="Añadir combinación" add={() => ({ sets: [] })}
-        render={(item, change) => <EchoCombination value={item} update={change} catalog={catalog} />} />
-    </details>
-    <details name={group} className="editor-echo-group" ref={costDetails}><summary>Estadísticas por coste</summary>
+    </section>
+    <section className="editor-echo-group">
+      <h3 ref={costHeading} tabIndex={-1}>Estadísticas principales</h3>
       {costError && <p className="editor-inline-error" role="alert">{costError}</p>}
       <p className="editor-help">Añade la estadística recomendada para cada coste e indica cuántos ecos la deben llevar.</p>
-      {[4, secondaryCost4, 3, 1].map((key) => {
+      <div className="editor-cost-grid">{[4, secondaryCost4, 3, 1].map((key) => {
         const entry = costs[key]
         if (!entry) return null
         const second = key === secondaryCost4
         const cost = second ? 4 : key
         const change = (next) => update({ costs: { ...costs, [key]: next } })
         return <div className="editor-cost" data-cost={cost} key={key}>
-          <h3>{second ? 'Segundo coste 4' : `Coste ${cost}`}</h3>
+          <h4>{second ? 'Segundo coste 4' : `Coste ${cost}`}</h4>
           <OrderedRows items={entry.rows} onChange={(rows) => change({ ...entry, rows })} addLabel="Añadir estadística"
             add={() => ({ name: '', quantity: 1 })}
             render={(stat, setStat) => <div className="editor-inline editor-stat-row">
@@ -244,9 +239,9 @@ function EchoForm({ draft, update, catalog, costError }) {
             update({ costs: next })
           }}>Quitar segundo coste 4</button>}
         </div>
-      })}
-    </details>
-    <details name={group} className="editor-echo-group"><summary>Subestadísticas</summary>
+      })}</div>
+    </section>
+    <section className="editor-echo-group"><h3>Subestadísticas</h3>
       <OrderedRows items={ecos.subestadisticas ?? []} onChange={(subestadisticas) => updateEcho({ ...ecos, subestadisticas })}
         addLabel="Añadir subestadística" limit={subStats.length} add={() => ({ nombre: '', valor: '' })}
         render={(stat, change) => <div className="editor-inline">
@@ -255,6 +250,11 @@ function EchoForm({ draft, update, catalog, costError }) {
           <label className="editor-field">Objetivo (opcional)<input placeholder="70%" value={stat.valor ?? ''}
             onChange={(event) => change({ ...stat, valor: event.target.value })} /></label>
         </div>} />
+    </section>
+    <details className="editor-echo-group"><summary>Combinaciones alternativas ({ecos.alternativas?.length ?? 0})</summary>
+      <OrderedRows items={ecos.alternativas ?? []} onChange={(alternativas) => updateEcho({ ...ecos, alternativas })}
+        addLabel="Añadir combinación" add={() => ({ sets: [] })}
+        render={(item, change) => <EchoCombination value={item} update={change} catalog={catalog} />} />
     </details>
     <label className="editor-field">Nota de Ecos (opcional)
       <textarea rows={3} value={ecos.nota ?? ''} onChange={(event) => updateEcho({ ...ecos, nota: event.target.value })} />
@@ -264,15 +264,20 @@ function EchoForm({ draft, update, catalog, costError }) {
 
 function WeaponsForm({ value, onChange, catalog, character }) {
   const weapons = catalog.weapons.filter(({ type }) => !character?.WeaponType?.Id || type === character.WeaponType.Id)
+  const flags = { bp: 'BP', f2p: 'F2P', permanente: 'Permanente' }
   return <OrderedRows items={value} onChange={onChange} limit={maxWeapons} addLabel="Añadir arma"
     add={() => ({ id: null, refinamiento: 'R1' })}
     rowTitle={(weapon, index) => {
       const name = weapons.find(({ id }) => id === weapon.id)?.name
       const label = index === 0 ? 'Arma principal' : `Alternativa ${index}`
-      return name ? `${label} · ${name} · ${weapon.refinamiento}` : label
+      const markers = Object.entries(flags).filter(([field]) => weapon[field]).map(([, text]) => text)
+      return <span className="editor-row-description">
+        <small>{label}</small>
+        <strong>{name ?? 'Elige un arma'}</strong>
+        <span>{[weapon.refinamiento ?? 'R1', ...markers].join(' · ')}</span>
+      </span>
     }}
     render={(weapon, change, index) => <div className="editor-fields">
-      <h3>{index === 0 ? 'Arma principal' : `Alternativa ${index}`}</h3>
       <div className="editor-inline">
         <Picker label={index === 0 ? 'Elegir arma principal' : 'Elegir arma alternativa'} items={weapons} value={weapon.id}
           onChange={(id) => change({ ...weapon, id })} />
@@ -283,7 +288,7 @@ function WeaponsForm({ value, onChange, catalog, character }) {
         </label>
       </div>
       <div className="editor-flags">
-        {Object.entries({ bp: 'BP', f2p: 'F2P', permanente: 'Permanente' }).map(([field, label]) =>
+        {Object.entries(flags).map(([field, label]) =>
           <label key={field}><input type="checkbox" checked={Boolean(weapon[field])}
             onChange={(event) => change({ ...weapon, [field]: event.target.checked })} /> {label}</label>,
         )}
@@ -335,7 +340,12 @@ function TeamForm({ value, onChange, catalog, characterId }) {
     add={() => initialTeam(characterId)}
     rowTitle={(team, index) => {
       const title = teamTitle(team, names)
-      return `Equipo ${index + 1}${title ? ' · ' + title : ''}`
+      const [main, sub] = team.pair
+      return <span className="editor-row-description">
+        <small>Equipo {index + 1}</small>
+        <strong>{title || 'Completa el dúo'}</strong>
+        <span>DPS principal {names.get(main?.id) ?? 'pendiente'} · Sub-DPS {names.get(sub?.id) ?? 'pendiente'}</span>
+      </span>
     }}
     render={(team, change) => <div className="editor-fields">
       <label className="editor-field">Título del equipo
@@ -358,7 +368,7 @@ function TeamForm({ value, onChange, catalog, characterId }) {
           ))}
         </div>
       </fieldset>
-      {team.pair.map((member, position) => <fieldset className="editor-team-role" data-role={position === 0 ? 'main' : 'sub'} key={position}>
+      <div className="editor-team-pair">{team.pair.map((member, position) => <fieldset className="editor-team-role" data-role={position === 0 ? 'main' : 'sub'} key={position}>
         <legend>{position === 0 ? 'DPS principal' : 'Sub-DPS'}</legend>
         <Picker label="Elegir integrante" items={catalog.people} value={member.id}
           disabled={position === team.pivot} onChange={(id) => {
@@ -367,8 +377,11 @@ function TeamForm({ value, onChange, catalog, characterId }) {
           }} />
         <SetRows value={member.sets} catalog={catalog.sets} revealOnOpen
           onChange={(sets) => change({ ...team, pair: team.pair.map((item, slot) => position === slot ? { ...item, sets } : item) })} />
-      </fieldset>)}
-      <TeamSupports team={team} onChange={(supports) => change({ ...team, supports })} catalog={catalog} />
+      </fieldset>)}</div>
+      <details className="editor-support-alternatives">
+        <summary>Apoyos{team.supports[0]?.id ? ` · ${names.get(team.supports[0].id) ?? 'Apoyo principal'}` : ''}</summary>
+        <TeamSupports team={team} onChange={(supports) => change({ ...team, supports })} catalog={catalog} />
+      </details>
     </div>} />
 }
 
@@ -448,12 +461,28 @@ function ThemeSelect({ value, onChange }) {
   </label>
 }
 
+function AccountBadge({ session, onSignOut, disabled }) {
+  const email = session?.user?.email
+  if (!session) return <footer className="editor-account"><span>Editor local</span></footer>
+  const fullName = session.user?.user_metadata?.full_name
+  const name = (typeof fullName === 'string' && fullName.trim()) || email?.split('@')[0] || 'Cuenta del editor'
+  const initials = name.split(/[\s._-]+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  return <footer className="editor-account" aria-label="Cuenta activa">
+    <span className="editor-account-avatar" aria-hidden="true">{initials}</span>
+    <div className="editor-account-details">
+      <strong>{name}</strong>
+      {email && <span>{email}</span>}
+      <button type="button" disabled={disabled} onClick={onSignOut}>Cerrar sesión</button>
+    </div>
+  </footer>
+}
+
 function Editor({ session, onSignOut, themeControl }) {
   const [catalog, setCatalog] = useState(null)
   const [data, setData] = useState(null)
   const [characterId, setCharacterId] = useState(null)
   const [tab, setTab] = useState('ecos')
-  const [mobilePreview, setMobilePreview] = useState(false)
+  const [preview, setPreview] = useState('closed')
   const [draft, setDraft] = useState(null)
   const [fresh, setFresh] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -477,7 +506,8 @@ function Editor({ session, onSignOut, themeControl }) {
   const open = (id, empty = false) => {
     if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return false
     setCharacterId(id)
-    setMobilePreview(false)
+    setPreview('closed')
+    if (empty || !characterId) setTab('ecos')
     setFresh(empty)
     setDraft(draftFrom(data.builds[id] ?? {}, id, { fresh: empty }))
     setDirty(empty)
@@ -497,9 +527,18 @@ function Editor({ session, onSignOut, themeControl }) {
   const next = position >= 0 ? catalog.people[position + 1] : null
   const publishedOn = data?.builds[characterId]?.fechaActualizacion
   const build = draft && toBuild(draft, catalog.people)
-  function showPreview(show) {
-    setMobilePreview(show)
-    requestAnimationFrame(() => document.getElementById(show ? 'editor-preview-title' : 'editor-edit-title')?.focus())
+  function showPreview(mode) {
+    setPreview(mode)
+    requestAnimationFrame(() => document.getElementById(mode === 'closed' ? 'editor-preview-trigger' : 'editor-preview-title')?.focus())
+  }
+  function returnToBuilds() {
+    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return
+    setCharacterId(null)
+    setDraft(null)
+    setDirty(false)
+    setPreview('closed')
+    setStatus('')
+    setCostError('')
   }
   const save = async () => {
     const invalidCosts = Object.values(draft.costs).some(({ rows }) => rows.some(({ name }) => !name))
@@ -510,7 +549,7 @@ function Editor({ session, onSignOut, themeControl }) {
     if (error) {
       if (invalidCosts || incompleteCost4) {
         setTab('ecos')
-        setMobilePreview(false)
+        setPreview('closed')
         setCostError(error)
       }
       setStatus(error)
@@ -534,21 +573,27 @@ function Editor({ session, onSignOut, themeControl }) {
       setSaving(false)
     }
   }
-  return <main className="build-editor">
+  return <main className="build-editor editor-dashboard">
     <header className="editor-header">
       <h1>Tacet Builds <span>Editor</span></h1>
       <div className="editor-header-actions">
         {themeControl}
         <a href="/">Ver sitio</a>
-        {session && <button type="button" disabled={saving} onClick={() => {
-        if (!dirty || window.confirm('¿Descartar los cambios sin guardar?')) onSignOut()
-      }}>Cerrar sesión</button>}
       </div>
     </header>
     {loadError && <p role="alert">{loadError}</p>}
     {!catalog && !loadError && <p role="status">Cargando catálogo de Encore…</p>}
-    {catalog && <div className="editor-panel">
-      <CharacterList people={catalog.people} selected={characterId} onSelect={open} disabled={saving} />
+    <div className="editor-panel">
+      <div className="editor-sidebar">
+        <nav aria-label="Secciones del editor" className="editor-primary-nav">
+          <button type="button" aria-current="page" disabled={saving || !draft} onClick={returnToBuilds}>Builds</button>
+        </nav>
+        {catalog && <CharacterList people={catalog.people} selected={characterId} onSelect={open} disabled={saving} />}
+        <AccountBadge session={session} disabled={saving} onSignOut={() => {
+          if (!dirty || window.confirm('¿Descartar los cambios sin guardar?')) onSignOut()
+        }} />
+      </div>
+      {catalog && (
       <div className="editor-main">
         <div className="editor-toolbar">
           <div className="editor-document">
@@ -562,6 +607,11 @@ function Editor({ session, onSignOut, themeControl }) {
               {status || (saving ? (session ? 'Publicando…' : 'Guardando…') : dirty
                 ? (session ? 'Cambios sin publicar' : 'Cambios sin guardar') : 'Al día')}
             </p>
+            <button id="editor-preview-trigger" type="button" aria-expanded={preview !== 'closed'}
+              aria-controls={preview !== 'closed' ? 'editor-preview' : undefined}
+              onClick={() => showPreview(preview === 'closed' ? 'open' : 'closed')}>
+              {preview === 'closed' ? 'Ver vista previa' : 'Volver a editar'}
+            </button>
             <button type="button" className="editor-primary" disabled={!dirty || saving} onClick={save}>
               {session ? 'Publicar ficha' : 'Guardar ficha'}
             </button>
@@ -569,13 +619,10 @@ function Editor({ session, onSignOut, themeControl }) {
         </div>
         {!draft && <p className="editor-empty">Elige un personaje para abrir su ficha.</p>}
         {draft && <>
-          <div className="editor-workspace" data-section={tab} data-preview={mobilePreview}>
+          <div className="editor-workspace" data-section={tab} data-preview={preview}>
             <section className="editor-editing" aria-label="Formulario de la ficha">
               <div className="editor-section-heading">
                 <h2 id="editor-edit-title" tabIndex={-1}>Editar ficha</h2>
-                <button type="button" className="editor-mobile-view" onClick={() => showPreview(true)}>
-                  Ver vista previa
-                </button>
               </div>
               <div className="editor-sheet-actions">
                 <label className="editor-preparation">
@@ -592,7 +639,10 @@ function Editor({ session, onSignOut, themeControl }) {
               </div>
               <nav className="editor-tabs" aria-label="Secciones de la ficha">
                 {tabs.map(([id, label]) => (
-                  <button type="button" key={id} data-section={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+                  <button type="button" key={id} data-section={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+                    {label}
+                    {id !== 'ecos' && <span className="editor-tab-count">{draft[id].length}</span>}
+                  </button>
                 ))}
               </nav>
               <fieldset className="editor-form" aria-label={tabs.find(([id]) => id === tab)[1]}
@@ -603,20 +653,22 @@ function Editor({ session, onSignOut, themeControl }) {
               {tab === 'equipos' && <TeamForm value={draft.equipos} onChange={(equipos) => update({ equipos })} catalog={catalog} characterId={characterId} />}
               </fieldset>
             </section>
-            <aside id="editor-preview" className="editor-preview" aria-labelledby="editor-preview-title">
+            {preview !== 'closed' && <aside id="editor-preview" className="editor-preview" aria-labelledby="editor-preview-title">
               <div className="editor-section-heading">
                 <h2 id="editor-preview-title" tabIndex={-1}>Vista previa</h2>
-                <button type="button" className="editor-mobile-view" onClick={() => showPreview(false)}>
-                  Volver a editar
-                </button>
+                <div className="editor-preview-actions">
+                  <button type="button" className="editor-pin-preview" onClick={() => showPreview(preview === 'pinned' ? 'open' : 'pinned')}>
+                    {preview === 'pinned' ? 'Ver a todo el ancho' : 'Fijar al lado'}
+                  </button>
+                </div>
               </div>
               <BuildSections key={characterId} tab={tab} build={previewBuild(build)} characters={catalog.characters}
                 characterId={characterId} personalWeaponId={data.builds._armaPersonal?.[characterId]} />
-            </aside>
+            </aside>}
           </div>
         </>}
-      </div>
-    </div>}
+      </div>)}
+    </div>
   </main>
 }
 

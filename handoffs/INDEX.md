@@ -1,3 +1,4 @@
+- **2026-11-30** — [Flujo de Builds a todo el ancho y cuenta activa](253-2026-11-30-flujo-builds-editor.md) — Chrome con Encore y publicación simulada · v0.25.0
 - **2026-11-30** — [Temas del editor privado](252-2026-11-30-temas-editor-privado.md) — Chrome a 1440 × 900 y móvil · v0.25.0
 - **2026-11-30** — [Panel del editor privado](251-2026-11-30-diseno-editor-privado.md) — Chrome con Encore y publicación simulada · v0.25.0
 - **2026-11-30** — [Editor privado de builds con Supabase](250-2026-11-30-editor-builds-supabase.md) — pruebas simuladas; integración real pendiente · v0.25.0
