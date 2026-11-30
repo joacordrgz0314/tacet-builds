@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import BuildSections from '../components/BuildSections.jsx'
+import { supabaseKey, supabaseUrl } from '../build-catalog.js'
 import { loadCatalog, mainStats, subStats } from './catalog.js'
 import { changeTeamRole, draftFrom, maxWeapons, previewBuild, secondaryCost4, teamTitle, toBuild, validateBuild } from './model.js'
 import '../styles.css'
@@ -196,8 +197,12 @@ function EchoCombination({ value, update, catalog }) {
   </div>
 }
 
-function EchoForm({ draft, update, catalog }) {
+function EchoForm({ draft, update, catalog, costError }) {
   const group = useId()
+  const costDetails = useRef(null)
+  useEffect(() => {
+    if (costError && costDetails.current) costDetails.current.open = true
+  }, [costError])
   const { ecos, costs } = draft
   const updateEcho = (next) => update({ ecos: next })
   return <div className="editor-fields">
@@ -211,7 +216,8 @@ function EchoForm({ draft, update, catalog }) {
         addLabel="Añadir combinación" add={() => ({ sets: [] })}
         render={(item, change) => <EchoCombination value={item} update={change} catalog={catalog} />} />
     </details>
-    <details name={group} className="editor-echo-group"><summary>Estadísticas por coste</summary>
+    <details name={group} className="editor-echo-group" ref={costDetails}><summary>Estadísticas por coste</summary>
+      {costError && <p className="editor-inline-error" role="alert">{costError}</p>}
       <p className="editor-help">Añade la estadística recomendada para cada coste e indica cuántos ecos la deben llevar.</p>
       {[4, secondaryCost4, 3, 1].map((key) => {
         const entry = costs[key]
@@ -260,6 +266,11 @@ function WeaponsForm({ value, onChange, catalog, character }) {
   const weapons = catalog.weapons.filter(({ type }) => !character?.WeaponType?.Id || type === character.WeaponType.Id)
   return <OrderedRows items={value} onChange={onChange} limit={maxWeapons} addLabel="Añadir arma"
     add={() => ({ id: null, refinamiento: 'R1' })}
+    rowTitle={(weapon, index) => {
+      const name = weapons.find(({ id }) => id === weapon.id)?.name
+      const label = index === 0 ? 'Arma principal' : `Alternativa ${index}`
+      return name ? `${label} · ${name} · ${weapon.refinamiento}` : label
+    }}
     render={(weapon, change, index) => <div className="editor-fields">
       <h3>{index === 0 ? 'Arma principal' : `Alternativa ${index}`}</h3>
       <div className="editor-inline">
@@ -361,14 +372,83 @@ function TeamForm({ value, onChange, catalog, characterId }) {
     </div>} />
 }
 
-async function editorRequest(options) {
-  const response = await fetch('/__build-editor/data', options)
+async function editorRequest(options, session) {
+  const endpoint = session ? '/api/build-editor' : '/__build-editor/data'
+  const send = () => fetch(endpoint, {
+    ...options,
+    headers: {
+      ...options?.headers,
+      ...(session && { Authorization: `Bearer ${session.access_token}` }),
+    },
+  })
+  let response = await send()
+  if (response.status === 401 && session?.refresh_token) {
+    const renewed = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    })
+    if (renewed.ok) {
+      Object.assign(session, await renewed.json())
+      response = await send()
+    }
+  }
   const data = await response.json()
   if (!response.ok) throw new Error(data.error)
   return data
 }
 
-function Editor() {
+function CharacterList({ people, selected, disabled, onSelect }) {
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const match = normalize(query.trim())
+  const results = people.filter(({ name }) => normalize(name).includes(match))
+  return <aside className="editor-roster" data-expanded={expanded} aria-labelledby="editor-roster-title">
+    <div className="editor-roster-heading">
+      <h2 id="editor-roster-title">Personajes</h2>
+      <button type="button" className="editor-roster-toggle" aria-expanded={expanded}
+        aria-controls="editor-roster-results" onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Ocultar lista' : 'Elegir personaje'}
+      </button>
+    </div>
+    <div className="editor-roster-content" id="editor-roster-results">
+      <label className="editor-roster-search">
+        <span>Buscar personaje</span>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      <ul className="editor-roster-list">
+        {results.map(({ id, name, icon }) => <li key={id}>
+          <button type="button" aria-current={id === selected ? 'true' : undefined} disabled={disabled}
+            onClick={() => {
+              if (id !== selected && !onSelect(id)) return
+              setExpanded(false)
+              if (expanded) document.getElementById('editor-document-title')?.focus()
+            }}>
+            <span className="editor-roster-avatar" aria-hidden="true">
+              {icon && <img src={icon} alt="" width="32" height="32" loading="lazy"
+                onError={(event) => { event.currentTarget.hidden = true }} />}
+            </span>
+            {name}
+          </button>
+        </li>)}
+      </ul>
+      {!results.length && <p role="status">No hay personajes con ese nombre.</p>}
+    </div>
+  </aside>
+}
+
+function ThemeSelect({ value, onChange }) {
+  return <label className="editor-theme">
+    <span>Tema</span>
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="system">Sistema</option>
+      <option value="light">Claro</option>
+      <option value="dark">Oscuro</option>
+    </select>
+  </label>
+}
+
+function Editor({ session, onSignOut, themeControl }) {
   const [catalog, setCatalog] = useState(null)
   const [data, setData] = useState(null)
   const [characterId, setCharacterId] = useState(null)
@@ -379,13 +459,14 @@ function Editor() {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState('')
+  const [costError, setCostError] = useState('')
   const [loadError, setLoadError] = useState('')
   useEffect(() => {
-    Promise.all([loadCatalog(), editorRequest()]).then(([source, persisted]) => {
+    Promise.all([loadCatalog(), editorRequest(undefined, session)]).then(([source, persisted]) => {
       setCatalog(source)
       setData(persisted)
-    }).catch(() => setLoadError('No se pudo abrir el editor o cargar Encore. Comprueba tu conexión y recarga la página.'))
-  }, [])
+    }).catch((error) => setLoadError(error.message || 'No se pudo abrir el editor o cargar Encore.'))
+  }, [session])
   useEffect(() => {
     if (!dirty) return undefined
     const stop = (event) => event.preventDefault()
@@ -394,31 +475,47 @@ function Editor() {
   }, [dirty])
 
   const open = (id, empty = false) => {
-    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return
+    if (dirty && !window.confirm('¿Descartar los cambios sin guardar?')) return false
     setCharacterId(id)
     setMobilePreview(false)
     setFresh(empty)
     setDraft(draftFrom(data.builds[id] ?? {}, id, { fresh: empty }))
     setDirty(empty)
     setStatus('')
+    setCostError('')
+    return true
   }
   const update = (change) => {
     setDraft((current) => ({ ...current, ...change }))
     setDirty(true)
     setStatus('')
+    setCostError('')
   }
   const character = catalog?.characters.find(({ Id }) => Id === characterId)
-  const characterIndex = catalog?.people.findIndex(({ id }) => id === characterId) ?? -1
-  const previousCharacter = catalog?.people[characterIndex - 1]
-  const nextCharacter = catalog?.people[characterIndex + 1]
+  const position = catalog?.people.findIndex(({ id }) => id === characterId)
+  const previous = position > 0 ? catalog.people[position - 1] : null
+  const next = position >= 0 ? catalog.people[position + 1] : null
+  const publishedOn = data?.builds[characterId]?.fechaActualizacion
   const build = draft && toBuild(draft, catalog.people)
+  function showPreview(show) {
+    setMobilePreview(show)
+    requestAnimationFrame(() => document.getElementById(show ? 'editor-preview-title' : 'editor-edit-title')?.focus())
+  }
   const save = async () => {
     const invalidCosts = Object.values(draft.costs).some(({ rows }) => rows.some(({ name }) => !name))
     const secondCost = draft.costs[secondaryCost4]
     const incompleteCost4 = secondCost && (!draft.costs[4].rows.length || !secondCost.rows.length)
     const error = incompleteCost4 ? 'Añade una estadística en cada bloque de coste 4.'
       : invalidCosts ? 'Selecciona todas las estadísticas principales añadidas.' : validateBuild(build, characterId)
-    if (error) { setStatus(error); return }
+    if (error) {
+      if (invalidCosts || incompleteCost4) {
+        setTab('ecos')
+        setMobilePreview(false)
+        setCostError(error)
+      }
+      setStatus(error)
+      return
+    }
     setSaving(true)
     setStatus('')
     try {
@@ -426,11 +523,11 @@ function Editor() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ characterId, build, fresh, revision: data.revisions[characterId] ?? null }),
-      })
+      }, session)
       setData(persisted)
       setDirty(false)
       setFresh(false)
-      setStatus('Ficha guardada.')
+      setStatus(session ? 'Ficha publicada.' : 'Ficha guardada.')
     } catch (error) {
       setStatus(error.message || 'No se pudo guardar la ficha.')
     } finally {
@@ -439,67 +536,163 @@ function Editor() {
   }
   return <main className="build-editor">
     <header className="editor-header">
-      <h1>Editor de fichas</h1>
-      <a href="/">Ver WuWa Builds</a>
+      <h1>Tacet Builds <span>Editor</span></h1>
+      <div className="editor-header-actions">
+        {themeControl}
+        <a href="/">Ver sitio</a>
+        {session && <button type="button" disabled={saving} onClick={() => {
+        if (!dirty || window.confirm('¿Descartar los cambios sin guardar?')) onSignOut()
+      }}>Cerrar sesión</button>}
+      </div>
     </header>
     {loadError && <p role="alert">{loadError}</p>}
     {!catalog && !loadError && <p role="status">Cargando catálogo de Encore…</p>}
-    {catalog && <div className="editor-toolbar">
-      <div className="editor-character-nav" role="group" aria-label="Navegación de personajes">
-        <button type="button" aria-label="Personaje anterior" title={previousCharacter?.name ?? 'Personaje anterior'}
-          disabled={saving || !previousCharacter} onClick={() => open(previousCharacter.id)}>←</button>
-        <Picker label="Elegir personaje" items={catalog.people} value={characterId} onChange={open} disabled={saving} />
-        <button type="button" aria-label="Personaje siguiente" title={nextCharacter?.name ?? 'Personaje siguiente'}
-          disabled={saving || !nextCharacter} onClick={() => open(nextCharacter.id)}>→</button>
+    {catalog && <div className="editor-panel">
+      <CharacterList people={catalog.people} selected={characterId} onSelect={open} disabled={saving} />
+      <div className="editor-main">
+        <div className="editor-toolbar">
+          <div className="editor-document">
+            <h2 id="editor-document-title" tabIndex={-1}>{character?.Name ?? 'Builds'}</h2>
+            {publishedOn && <p>{session ? 'Última publicación' : 'Última actualización'}{' '}
+              <time dateTime={publishedOn}>{publishedOn.split('-').reverse().join('/')}</time>
+            </p>}
+          </div>
+          {draft && <div className="editor-toolbar-actions">
+            <p id="editor-save-status" className="editor-status" data-error={Boolean(status && dirty)} role="status">
+              {status || (saving ? (session ? 'Publicando…' : 'Guardando…') : dirty
+                ? (session ? 'Cambios sin publicar' : 'Cambios sin guardar') : 'Al día')}
+            </p>
+            <button type="button" className="editor-primary" disabled={!dirty || saving} onClick={save}>
+              {session ? 'Publicar ficha' : 'Guardar ficha'}
+            </button>
+          </div>}
+        </div>
+        {!draft && <p className="editor-empty">Elige un personaje para abrir su ficha.</p>}
+        {draft && <>
+          <div className="editor-workspace" data-section={tab} data-preview={mobilePreview}>
+            <section className="editor-editing" aria-label="Formulario de la ficha">
+              <div className="editor-section-heading">
+                <h2 id="editor-edit-title" tabIndex={-1}>Editar ficha</h2>
+                <button type="button" className="editor-mobile-view" onClick={() => showPreview(true)}>
+                  Ver vista previa
+                </button>
+              </div>
+              <div className="editor-sheet-actions">
+                <label className="editor-preparation">
+                  <input type="checkbox" checked={draft.enPreparacion} disabled={saving}
+                    onChange={(event) => update({ enPreparacion: event.target.checked })} /> Ficha en preparación
+                </label>
+                <button type="button" disabled={saving} onClick={() => {
+                  if (dirty || window.confirm('¿Empezar esta ficha desde cero?')) open(characterId, true)
+                }}>Empezar desde cero</button>
+              </div>
+              <div className="editor-sequential" role="group" aria-label="Navegación de personajes">
+                <button type="button" disabled={saving || !previous} onClick={() => open(previous.id)}>Personaje anterior</button>
+                <button type="button" disabled={saving || !next} onClick={() => open(next.id)}>Personaje siguiente</button>
+              </div>
+              <nav className="editor-tabs" aria-label="Secciones de la ficha">
+                {tabs.map(([id, label]) => (
+                  <button type="button" key={id} data-section={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+                ))}
+              </nav>
+              <fieldset className="editor-form" aria-label={tabs.find(([id]) => id === tab)[1]}
+                aria-describedby={status && dirty ? 'editor-save-status' : undefined}
+                disabled={saving} key={`${characterId}-${tab}`}>
+              {tab === 'ecos' && <EchoForm draft={draft} update={update} catalog={catalog} costError={costError} />}
+              {tab === 'armas' && <WeaponsForm value={draft.armas} onChange={(armas) => update({ armas })} catalog={catalog} character={character} />}
+              {tab === 'equipos' && <TeamForm value={draft.equipos} onChange={(equipos) => update({ equipos })} catalog={catalog} characterId={characterId} />}
+              </fieldset>
+            </section>
+            <aside id="editor-preview" className="editor-preview" aria-labelledby="editor-preview-title">
+              <div className="editor-section-heading">
+                <h2 id="editor-preview-title" tabIndex={-1}>Vista previa</h2>
+                <button type="button" className="editor-mobile-view" onClick={() => showPreview(false)}>
+                  Volver a editar
+                </button>
+              </div>
+              <BuildSections key={characterId} tab={tab} build={previewBuild(build)} characters={catalog.characters}
+                characterId={characterId} personalWeaponId={data.builds._armaPersonal?.[characterId]} />
+            </aside>
+          </div>
+        </>}
       </div>
-      {draft && <div className="editor-toolbar-actions">
-        <label className="editor-preparation">
-          <input type="checkbox" checked={draft.enPreparacion} disabled={saving}
-            onChange={(event) => update({ enPreparacion: event.target.checked })} /> Ficha en preparación
-        </label>
-        
-        <button type="button" disabled={saving} onClick={() => open(characterId, true)}>Empezar desde cero</button>
-        <button type="button" className="editor-primary" disabled={!dirty || saving} onClick={save}>
-          {saving ? 'Guardando…' : 'Guardar ficha'}
-        </button>
-        <p className="editor-status" data-error={Boolean(status && dirty)} role="status">{status || (saving ? 'Guardando…' : dirty ? 'Cambios sin guardar' : 'Al día')}</p>
-      </div>}
     </div>}
-    {catalog && !draft && <p className="editor-empty">Elige un personaje para abrir su ficha.</p>}
-    {draft && <>
-      <div className="editor-workspace" data-section={tab} data-preview={mobilePreview}>
-        <section className="editor-editing" aria-label="Formulario de la ficha">
-          <div className="editor-section-heading">
-            <h2>{character?.Name}</h2>
-            <button type="button" className="editor-mobile-view" onClick={() => setMobilePreview(true)}>
-              Ver vista previa
-            </button>
-          </div>
-          <nav className="editor-tabs" aria-label="Secciones de la ficha">
-            {tabs.map(([id, label]) => (
-              <button type="button" key={id} data-section={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
-            ))}
-          </nav>
-          <fieldset className="editor-form" aria-label={tabs.find(([id]) => id === tab)[1]}
-            disabled={saving} key={`${characterId}-${tab}`}>
-          {tab === 'ecos' && <EchoForm draft={draft} update={update} catalog={catalog} />}
-          {tab === 'armas' && <WeaponsForm value={draft.armas} onChange={(armas) => update({ armas })} catalog={catalog} character={character} />}
-          {tab === 'equipos' && <TeamForm value={draft.equipos} onChange={(equipos) => update({ equipos })} catalog={catalog} characterId={characterId} />}
-          </fieldset>
-        </section>
-        <aside id="editor-preview" className="editor-preview" aria-labelledby="editor-preview-title">
-          <div className="editor-section-heading">
-            <h2 id="editor-preview-title">Vista previa</h2>
-            <button type="button" className="editor-mobile-view" onClick={() => setMobilePreview(false)}>
-              Volver a editar
-            </button>
-          </div>
-          <BuildSections key={characterId} tab={tab} build={previewBuild(build)} characters={catalog.characters}
-            characterId={characterId} personalWeaponId={data.builds._armaPersonal?.[characterId]} />
-        </aside>
-      </div>
-    </>}
   </main>
 }
 
-createRoot(document.getElementById('editor-root')).render(<Editor />)
+function PrivateEditor({ themeControl }) {
+  const [session, setSession] = useState(null)
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  if (session) return <Editor session={session} themeControl={themeControl} onSignOut={() => {
+    fetch(`${supabaseUrl}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${session.access_token}` },
+    }).catch(() => {})
+    setSession(null)
+  }} />
+  const configured = Boolean(supabaseUrl && supabaseKey)
+
+  async function signIn(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setError('')
+    setPending(true)
+    try {
+      const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { apikey: supabaseKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.get('email'), password: form.get('password') }),
+      })
+      if (!response.ok) throw new Error('No se pudo iniciar sesión. Revisa tus credenciales.')
+      setSession(await response.json())
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return <main className="build-editor editor-access">
+    <header className="editor-header">
+      <h1>Tacet Builds <span>Editor</span></h1>
+      <div className="editor-header-actions">{themeControl}<a href="/">Ver sitio</a></div>
+    </header>
+    {configured ? <form className="editor-form editor-sign-in" onSubmit={signIn}>
+      <h2>Iniciar sesión</h2>
+      <label>Correo <input name="email" type="email" autoComplete="username" required /></label>
+      <label>Contraseña <input name="password" type="password" autoComplete="current-password" required /></label>
+      <button type="submit" className="editor-primary" disabled={pending}>{pending ? 'Entrando…' : 'Iniciar sesión'}</button>
+      {error && <p role="alert">{error}</p>}
+    </form> : <p role="status">El editor en vivo aún no está configurado.</p>}
+  </main>
+}
+
+function EditorApp() {
+  const [choice, setChoice] = useState(() => document.documentElement.dataset.editorThemeChoice ?? 'system')
+  useLayoutEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const root = document.documentElement
+    const apply = () => {
+      root.dataset.editorThemeChoice = choice
+      root.dataset.editorTheme = choice === 'system' ? (system.matches ? 'dark' : 'light') : choice
+      root.style.colorScheme = root.dataset.editorTheme
+    }
+    apply()
+    if (choice !== 'system') return undefined
+    system.addEventListener('change', apply)
+    return () => system.removeEventListener('change', apply)
+  }, [choice])
+
+  const themeControl = <ThemeSelect value={choice} onChange={(value) => {
+    setChoice(value)
+    try {
+      localStorage.setItem('tacet-builds:editor-theme', value)
+    } catch {
+      // El tema sigue disponible durante la sesión.
+    }
+  }} />
+  return import.meta.env.DEV ? <Editor themeControl={themeControl} /> : <PrivateEditor themeControl={themeControl} />
+}
+
+createRoot(document.getElementById('editor-root')).render(<EditorApp />)

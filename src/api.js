@@ -64,65 +64,63 @@ function uniqueByName(list) {
 }
 
 // Nombre en inglés -> texto para la URL del arte: minúsculas, solo letras y números.
-function slug(name) {
-  return String(name ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
 // Caché en memoria de la sesión; el listado se pide en es (datos) y en en (nombre para derivar el arte).
-let listPromise = null;
-export function getCharacters() {
-  if (!listPromise) {
-    // Si falla el listado en inglés, las tarjetas caen al detalle (más lento, pero funciona).
-    const english = fetchJson("/character", "en")
-      .then((d) => d.roleList ?? [])
-      .catch(() => []);
-    listPromise = Promise.all([fetchJson("/character"), english])
-      .then(([data, en]) => {
-        const names = new Map(en.map((c) => [c.Id, c.Name]));
-        const list = uniqueByName(data.roleList ?? []).map((c) => ({
-          ...c,
-          EnName: names.get(c.Id) ?? "",
-        }));
-        return list.sort((a, b) => {
-          const first = releaseDates.get(a.Id);
-          const second = releaseDates.get(b.Id);
-          const byDate = (second?.date ?? "").localeCompare(first?.date ?? "");
-          return byDate || (first && second ? first.position - second.position : a.Id - b.Id);
-        });
-      })
-      .catch((err) => {
-        listPromise = null;
-        throw err;
-      });
-  }
-  return listPromise;
+let spanishList
+let listPromise
+
+export function getSpanishCharacters() {
+  spanishList ??= fetchJson('/character').then(({ roleList }) =>
+    uniqueByName(roleList ?? []).sort((a, b) => {
+      const first = releaseDates.get(a.Id)
+      const second = releaseDates.get(b.Id)
+      const byDate = (second?.date ?? '').localeCompare(first?.date ?? '')
+      return byDate || (first && second ? first.position - second.position : a.Id - b.Id)
+    }),
+  ).catch((error) => {
+    spanishList = undefined
+    throw error
+  })
+  return spanishList
 }
 
-// Caché mínima en localStorage (24 h): prefijo de las URLs de arte, iconos de elemento y arte de
-// los pocos personajes cuya URL derivada no existe. Solo cadenas cortas; sin datasets.
+export function getCharacters() {
+  listPromise ??= Promise.all([
+    getSpanishCharacters(),
+    fetchJson('/character', 'en').then((data) => data.roleList ?? []).catch(() => []),
+  ]).then(([list, english]) => {
+    const names = new Map(english.map(({ Id, Name }) => [Id, Name]))
+    return list.map((character) => ({ ...character, EnName: names.get(character.Id) ?? '' }))
+  }).catch((error) => {
+    listPromise = undefined
+    throw error
+  })
+  return listPromise
+}
+
+// Caché de 24 h de rutas de Encore e iconos. Las rutas de arte caducan por entrada.
 const STORE_KEY = "wuwa-builds:cache";
 const STORE_TTL = 24 * 60 * 60 * 1000;
 let store = null;
-let storeAt = Date.now();
 let dirty = false;
 
 function readStore() {
   if (store) return store;
-  store = { base: "", elements: {}, art: {}, portrait: {}, items: {} };
+  store = { elements: {}, art: {}, portrait: {}, items: {}, at: Date.now() };
   try {
     localStorage.removeItem("wuwa-builds:art"); // caché anterior, de otro formato
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
-    if (raw && Date.now() - raw.t < STORE_TTL) {
+    if (raw?.data) {
+      const legacyIsFresh = Date.now() - raw.t < STORE_TTL
       store = {
-        base: raw.data?.base ?? "",
-        elements: raw.data?.elements ?? {},
-        art: raw.data?.art ?? {},
-        portrait: raw.data?.portrait ?? {},
-        items: raw.data?.items ?? {},
+        elements: legacyIsFresh ? raw.data.elements ?? {} : {},
+        art: Object.fromEntries(Object.entries(raw.data.art ?? {}).flatMap(([id, entry]) => {
+          const value = typeof entry === 'string' ? { url: entry, at: raw.t } : entry
+          return value?.url && Date.now() - value.at < STORE_TTL ? [[id, value]] : []
+        })),
+        portrait: legacyIsFresh ? raw.data.portrait ?? {} : {},
+        items: legacyIsFresh ? raw.data.items ?? {} : {},
+        at: legacyIsFresh ? raw.t : Date.now(),
       };
-      storeAt = raw.t;
     }
   } catch {
     // almacenamiento bloqueado o dañado: la app sigue sin caché
@@ -136,7 +134,7 @@ function writeStore() {
   try {
     localStorage.setItem(
       STORE_KEY,
-      JSON.stringify({ t: storeAt, data: store }),
+      JSON.stringify({ t: store.at, data: store }),
     );
   } catch {
     // sin almacenamiento disponible
@@ -151,7 +149,8 @@ function getDetailInfo(id) {
     const version = id === LILY_ID ? "" : "?v=Beta";
     const promise = fetchJson(`/character/${id}${version}`)
       .then((d) => ({
-        art: d.FormationRoleCard || d.Skins?.[0]?.FormationRoleCard || "",
+        art: assetUrl(d.FormationRoleCard || d.Skins?.[0]?.FormationRoleCard),
+        artReadAt: Date.now(),
         // Cuerpo completo (2048×2032); en algunos personajes el archivo no existe
         portrait: d.RolePortrait || "",
         elementIcon: d.ElementIcon || "",
@@ -243,18 +242,6 @@ function getDetailInfo(id) {
     detailCache.set(id, promise);
   }
   return detailCache.get(id);
-}
-
-// Respaldo: arte real de un personaje cuya URL derivada no cargó; se recuerda en la caché.
-export function getCharacterArt(id) {
-  return getDetailInfo(id).then((info) => {
-    if (info.art) {
-      readStore().art[id] = info.art;
-      dirty = true;
-      writeStore();
-    }
-    return info;
-  });
 }
 
 // Retrato de cuerpo completo (puede no existir); sale del mismo detalle, en caché.
@@ -524,20 +511,80 @@ export function getEchoData() {
   return echoPromise;
 }
 
-// Prefijo de las URLs de arte (carpeta), sacado de un arte real: .../IconRolePile/
-function baseFrom(art) {
-  return /\/T_IconRole_Pile_[^/]+_UI\.webp$/i.test(art)
-    ? art.slice(0, art.lastIndexOf("/") + 1)
-    : "";
+// Archivos de Encore verificados. Los personajes sin entrada se resuelven por ID en la API.
+const CARD_ART_DIRECTORY = '/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRolePile/'
+const VERIFIED_CARD_ART = new Map([
+  [1312, 'SuoMing'],
+  [1311, 'Xin'],
+  [1110, 'SuiSui'],
+  [1309, 'zhujuenan'],
+  [1610, 'XuanLing'],
+  [1109, 'luosela'],
+  [1308, 'LiBeiKa'],
+  [1511, 'luxi'],
+  [1211, 'daniya'],
+  [1108, 'FeiXue'],
+  [1412, 'xigelika'],
+  [1510, 'Luhesi'],
+  [1210, 'Aimisi'],
+  [1209, 'Moning'],
+  [1509, 'Linnai'],
+  [1307, 'Buling'],
+  [1508, 'Qianxiao'],
+  [1411, 'Qiuyuan'],
+  [1208, 'jiabeilina'],
+  [1410, 'younuo'],
+  [1306, 'aogusita'],
+  [1608, 'fuluoluo'],
+  [1409, 'katixiya'],
+  [1407, 'xiakong'],
+])
+const FAILED_CARD_ART_TTL = 15 * 60 * 1000
+const failedCardArt = new Map()
+
+function cardArtFailed(url) {
+  return Date.now() - failedCardArt.get(url) < FAILED_CARD_ART_TTL
 }
 
-// URL del arte: la real si ya se conoce; si no, la derivada del nombre en inglés ('' si no se puede).
-export function artUrl(character, base) {
-  const known = readStore().art[character.Id];
-  if (character.Id === LILY_ID) return known?.endsWith("/T_IconRole_Pile_Lili_UI.webp") ? known : "";
-  if (known) return known;
-  const name = slug(character.EnName);
-  return base && name ? `${base}T_IconRole_Pile_${name}_UI.webp` : "";
+export function resolveCardArt(id) {
+  const entry = readStore().art[id]
+  const verified = VERIFIED_CARD_ART.get(id)
+  const url = entry && Date.now() - entry.at < STORE_TTL
+    ? entry.url
+    : verified && `${ORIGIN}${CARD_ART_DIRECTORY}T_IconRole_Pile_${verified}_UI.webp`
+  if (url && !cardArtFailed(url)) return Promise.resolve(url)
+  return getDetailInfo(id).then(({ art }) => art && !cardArtFailed(art) ? art : '').catch(() => '')
+}
+
+export function rememberCardArt(id, url) {
+  const cache = readStore()
+  const entry = cache.art[id]
+  if (entry?.url === url && Date.now() - entry.at < STORE_TTL) return
+  failedCardArt.delete(url)
+  cache.art[id] = { url, at: Date.now() }
+  dirty = true
+  writeStore()
+}
+
+export function recoverCardArt(id, url) {
+  const alreadyFailed = cardArtFailed(url)
+  failedCardArt.set(url, Date.now())
+  const cache = readStore()
+  if (cache.art[id]?.url === url) {
+    delete cache.art[id]
+    dirty = true
+    writeStore()
+  }
+
+  const previous = detailCache.get(id)
+  if (!previous) return resolveCardArt(id)
+  return previous.then(({ art, artReadAt }) => {
+    // Una respuesta recién recibida ya confirma la ruta que Encore conoce.
+    if (art === url && Date.now() - artReadAt > 60 * 1000 && !alreadyFailed && detailCache.get(id) === previous) {
+      detailCache.delete(id)
+    }
+    return resolveCardArt(id)
+  }).catch(() => resolveCardArt(id))
 }
 
 // El icono de arma sale del listado (coincide con el del detalle).
@@ -547,72 +594,26 @@ export function weaponIconUrl(character) {
   return `${ORIGIN}/resource/Data${icon.startsWith("/") ? "" : "/"}${icon}.webp`;
 }
 
-// Pide el detalle de un personaje por elemento (en paralelo) para sacar los iconos de elemento y el
-// prefijo del arte. Resuelve con el prefijo en cuanto se conoce (o '' si no se pudo).
-export function bootstrap(list, onElementIcon) {
-  const cache = readStore();
-  const firsts = new Map();
-  list.forEach((c) => {
-    if (c.Element?.Id != null && !firsts.has(c.Element.Id))
-      firsts.set(c.Element.Id, c.Id);
-  });
-  let settle;
-  const baseReady = cache.base
-    ? Promise.resolve(cache.base)
-    : new Promise((resolve) => {
-        settle = resolve;
-      });
-  const jobs = [];
-  firsts.forEach((id, elementId) => {
+// Pide los iconos de elemento en paralelo, independientes del arte de tarjeta.
+export function loadElementIcons(list, onElementIcon) {
+  const cache = readStore()
+  const firsts = new Map()
+  for (const { Id, Element } of list) {
+    if (Element?.Id != null && !firsts.has(Element.Id)) firsts.set(Element.Id, Id)
+  }
+  for (const [elementId, id] of firsts) {
     if (cache.elements[elementId]) {
-      onElementIcon(elementId, cache.elements[elementId]);
-      return;
+      onElementIcon(elementId, cache.elements[elementId])
+      continue
     }
-    jobs.push(
-      getDetailInfo(id)
-        .then((info) => {
-          if (info.elementIcon) {
-            cache.elements[elementId] = info.elementIcon;
-            dirty = true;
-            onElementIcon(elementId, info.elementIcon);
-          }
-          const base = cache.base || baseFrom(info.art);
-          if (base && !cache.base) {
-            cache.base = base;
-            dirty = true;
-          }
-          if (base) settle?.(base);
-        })
-        .catch(() => {}),
-    );
-  });
-  Promise.all(jobs).then(() => {
-    settle?.(cache.base);
-    writeStore();
-  });
-  return baseReady;
-}
-
-function preloadImage(url) {
-  if (!url) return Promise.resolve();
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.referrerPolicy = "no-referrer";
-    img.onload = resolve;
-    img.onerror = resolve;
-    setTimeout(resolve, 10000);
-    img.src = url;
-  });
-}
-
-// Precarga arte e icono de arma de los primeros personajes (los visibles al abrir).
-export function preloadFirst(list, base) {
-  const urls = new Set();
-  list.forEach((c) => {
-    urls.add(artUrl(c, base));
-    urls.add(weaponIconUrl(c));
-  });
-  return Promise.all([...urls].map(preloadImage));
+    getDetailInfo(id).then(({ elementIcon }) => {
+      if (!elementIcon) return
+      cache.elements[elementId] = elementIcon
+      dirty = true
+      writeStore()
+      onElementIcon(elementId, elementIcon)
+    }).catch(() => {})
+  }
 }
 
 // Nombre del pasivo y descripción del efecto en refinamiento 1.

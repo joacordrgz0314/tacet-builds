@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  artUrl,
   assetUrl,
-  getCharacterArt,
   getCharacterPortrait,
   knownPortrait,
   rememberPortrait,
+  recoverCardArt,
+  rememberCardArt,
+  resolveCardArt,
   weaponIconUrl,
 } from "../api.js";
-import builds from "../data/builds.json";
+import { useBuildCatalog } from '../build-catalog.js'
 import BuildSections from "./BuildSections.jsx";
 import Materials from "./Materials.jsx";
 import Ambient from "./Ambient.jsx";
@@ -26,15 +27,11 @@ const PORTRAIT_SHIFT_BY_NAME = { lupa: "-4%", zhezhi: "-1%" };
 export default function CharacterPage({
   character,
   characters,
-  base,
   elementIcon,
   elementIcons,
 }) {
-  const [src, setSrc] = useState(() =>
-    character ? artUrl(character, base) : "",
-  );
-  const [failed, setFailed] = useState(false);
-  const [triedDetail, setTriedDetail] = useState(false);
+  const builds = useBuildCatalog()
+  const [src, setSrc] = useState(null)
   const [tab, setTab] = useState("guia");
   // Si el retrato ya se conoce (caché de 24 h) se muestra desde el primer cuadro, sin pedir el detalle
   const [portrait, setPortrait] = useState(() => {
@@ -84,6 +81,15 @@ export default function CharacterPage({
     };
   }, [characterId]);
 
+  useEffect(() => {
+    if (characterId == null || !portraitDone || portrait) return undefined
+    let active = true
+    resolveCardArt(characterId).then((url) => {
+      if (active) setSrc(url)
+    })
+    return () => { active = false }
+  }, [characterId, portraitDone, portrait])
+
   if (!character) {
     return (
       <>
@@ -111,7 +117,7 @@ export default function CharacterPage({
   const nameWords = String(Name).split(" ");
   const nameEnd = nameWords.pop();
   const nameStart = nameWords.length ? `${nameWords.join(" ")} ` : "";
-  const hasArt = Boolean(src) && !failed;
+  const hasArt = Boolean(src);
   // Materiales se monta cuando el arte ya se decidió (o al abrir su pestaña) y no se desmonta al cambiar de pestaña:
   // así se pide en segundo plano y volver a ella es instantáneo
   const showMat = portraitDone || tab === "materiales";
@@ -125,18 +131,6 @@ export default function CharacterPage({
   function forgetPortrait() {
     setPortrait("");
     rememberPortrait(Id, "");
-  }
-
-  // La URL derivada puede no existir: se pide el detalle de este personaje, una vez.
-  function loadFromDetail() {
-    if (triedDetail) {
-      setFailed(true);
-      return;
-    }
-    setTriedDetail(true);
-    getCharacterArt(Id)
-      .then((info) => (info.art ? setSrc(info.art) : setFailed(true)))
-      .catch(() => setFailed(true));
   }
 
   // Flechas, Inicio y Fin cambian de pestaña y mueven el foco
@@ -205,16 +199,18 @@ export default function CharacterPage({
             </p>
           )}
         </div>
-        {portraitDone || portrait ? (
+        {portrait || (portraitDone && src !== null) ? (
           <img
             className={artClass}
             src={portrait || (hasArt ? src : assetUrl(RoleHeadIcon))}
             alt={Name}
             referrerPolicy="no-referrer"
             decoding="async"
-            onError={
-              portrait ? forgetPortrait : hasArt ? loadFromDetail : hideOnError
-            }
+            onLoad={!portrait && hasArt ? () => rememberCardArt(Id, src) : undefined}
+            onError={portrait ? forgetPortrait : hasArt ? () => {
+              setSrc(null)
+              recoverCardArt(Id, src).then(setSrc)
+            } : hideOnError}
           />
         ) : (
           <span
@@ -257,7 +253,6 @@ export default function CharacterPage({
             tab={tab}
             build={builds[Id]}
             characters={characters}
-            base={base}
             elementIcons={elementIcons}
             characterId={Id}
             personalWeaponId={builds._armaPersonal?.[Id]}

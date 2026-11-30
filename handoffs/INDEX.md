@@ -1,3 +1,9 @@
+- **2026-11-30** — [Temas del editor privado](252-2026-11-30-temas-editor-privado.md) — Chrome a 1440 × 900 y móvil · v0.25.0
+- **2026-11-30** — [Panel del editor privado](251-2026-11-30-diseno-editor-privado.md) — Chrome con Encore y publicación simulada · v0.25.0
+- **2026-11-30** — [Editor privado de builds con Supabase](250-2026-11-30-editor-builds-supabase.md) — pruebas simuladas; integración real pendiente · v0.25.0
+- **2026-11-29** — [Arte de personajes por ID de Encore](249-2026-11-29-arte-encore-por-id.md) — catálogo comprobado con Encore en vivo · v0.24.3
+- **2026-11-29** — [Carga inicial y resolución de retratos](248-2026-11-29-rendimiento-carga-inicial.md) — Chrome con Encore en vivo · v0.24.3
+- **2026-11-29** — [Cierre documental de Inicio y punto de partida del editor](247-2026-11-29-cierre-inicio-editor-en-vivo.md) — documentación revisada · v0.24.2
 - **2026-11-29** — [Fondos de lanzamientos solo en desarrollo local](246-2026-11-29-fondos-lanzamientos-solo-local.md) — local y configuración pública comprobados en Chrome · v0.24.2
 - **2026-11-29** — [Título centrado en Explora por elemento](245-2026-11-29-titulo-elementos-centrado.md) — composición comprobada en Chrome · v0.24.1
 - **2026-11-29** — [Buscador desplegable, versión del juego y ritmo de Inicio](244-2026-11-29-buscador-version-ritmo-inicio.md) — Chrome con Encore en escritorio y móvil · v0.24.1

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl, getGameVersion, weaponIconUrl } from '../api.js'
 import { isBuildInPreparation } from '../constants.js'
-import builds from '../data/builds.json'
+import { useBuildCatalog } from '../build-catalog.js'
 import releases from '../data/character-releases.json'
 import showcases from '../data/combat-showcases.json'
 
@@ -18,6 +18,7 @@ function hideImage(event) {
 }
 
 function Launches({ characters, elementIcons }) {
+  const builds = useBuildCatalog()
   const [selected, setSelected] = useState(0)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -97,7 +98,7 @@ function Launches({ characters, elementIcons }) {
                 <div className={`home-hero-details${active ? ' is-active' : ''}`} key={entry.Id} aria-hidden={!active}>
                   <h3 className="home-hero-name">{entry.Name}</h3>
                   <ul className="char-page-tags home-hero-tags">
-                    <li>{elementIcon && <img src={elementIcon} alt="" onError={hideImage} />}{entry.Element?.Name}</li>
+                    <li><span className="home-hero-element" aria-hidden="true">{elementIcon && <img src={elementIcon} alt="" onError={hideImage} />}</span>{entry.Element?.Name}</li>
                     <li>{weaponIcon && <img src={weaponIcon} alt="" onError={hideImage} />}{entry.WeaponType?.Name}</li>
                   </ul>
                   {isBuildInPreparation(builds[entry.Id], entry.Id) && (
@@ -162,7 +163,8 @@ function Launches({ characters, elementIcons }) {
   )
 }
 
-function RecentBuilds({ characters, elementIcons }) {
+function RecentBuilds({ characters, elementIcons, loading }) {
+  const builds = useBuildCatalog()
   const grid = useRef(null)
   const recent = characters.flatMap((character) => {
     const build = builds[character.Id]
@@ -188,6 +190,16 @@ function RecentBuilds({ characters, elementIcons }) {
     return () => observer.disconnect()
   }, [characters])
 
+  if (loading) {
+    return (
+      <section className="home-section" aria-hidden="true">
+        <h2>Últimas builds actualizadas</h2>
+        <ul className="home-builds home-build-placeholders">
+          {Array.from({ length: 6 }, (_, index) => <li key={index} />)}
+        </ul>
+      </section>
+    )
+  }
   if (!recent.length) return null
 
   return (
@@ -396,12 +408,13 @@ const firstSteps = [
   { title: 'Materiales', advice: 'Revisa los materiales de ascensión y de habilidades para saber qué reunir primero.' },
 ]
 
-function BuildDiscovery({ featured }) {
+function BuildDiscovery({ featured, loading }) {
   const [step, setStep] = useState(0)
   const portrait = assetUrl(featured?.RoleHeadIcon)
 
   return (
     <div className="home-build-discovery">
+      {loading && <section className="home-featured home-featured-placeholder" aria-hidden="true" />}
       {featured && (
         <section className="home-featured" aria-labelledby="home-featured-title">
           <div className="home-featured-copy">
@@ -432,6 +445,7 @@ function BuildDiscovery({ featured }) {
 }
 
 export default function HomePage({ characters, elementIcons, elements, status, findCharacters }) {
+  const builds = useBuildCatalog()
   const today = new Date().toISOString().slice(0, 10)
   const launched = characters
     .filter(({ Id }) => launchDate.has(Id) && launchDate.get(Id) <= today)
@@ -443,12 +457,12 @@ export default function HomePage({ characters, elementIcons, elements, status, f
     <div className="home-page">
       <HomeIntro findCharacters={findCharacters} status={status} />
       {latest.length > 0 ? <Launches characters={latest} elementIcons={elementIcons} /> : (
-        <p className="app-msg home-launch-status" role={status === 'error' ? 'alert' : 'status'}>
+        <p className={`app-msg home-launch-status${status === 'loading' ? ' is-loading' : ''}`} role={status === 'error' ? 'alert' : 'status'}>
           {status === 'loading' ? 'Cargando lanzamientos…' : status === 'error' ? 'No se pudieron cargar los lanzamientos.' : 'Todavía no hay lanzamientos disponibles.'}
         </p>
       )}
-      <RecentBuilds characters={characters} elementIcons={elementIcons} />
-      <BuildDiscovery featured={featured} />
+      <RecentBuilds characters={characters} elementIcons={elementIcons} loading={status === 'loading'} />
+      <BuildDiscovery featured={featured} loading={status === 'loading'} />
       <CombatShowcases />
       {elements.length > 0 && (
         <section className="home-section home-element-section" aria-labelledby="home-elements-title">

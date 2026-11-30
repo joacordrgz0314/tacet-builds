@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { isBuildInPreparation } from '../constants.js'
-import builds from '../data/builds.json'
-import { artUrl, assetUrl, getCharacterArt, weaponIconUrl } from '../api.js'
+import { useBuildCatalog } from '../build-catalog.js'
+import { assetUrl, recoverCardArt, rememberCardArt, resolveCardArt, weaponIconUrl } from '../api.js'
 
 function hideOnError(e) {
   e.currentTarget.style.visibility = 'hidden'
 }
 
-export default function CharacterCard({ character, base, elementIcon, lazy }) {
+export default function CharacterCard({ character, elementIcon, lazy }) {
+  const builds = useBuildCatalog()
   const { Id, Name, QualityId, Element, WeaponType, RoleHeadIcon } = character
-  const [src, setSrc] = useState(() => artUrl(character, base))
+  const [src, setSrc] = useState(null)
   const [nearby, setNearby] = useState(false)
-  const [showHead, setShowHead] = useState(false)
   const cardRef = useRef(null)
-  const triedDetail = useRef(false)
-  const imageSrc = src || (showHead ? assetUrl(RoleHeadIcon) : '')
+  const showHead = src === ''
+  const imageSrc = showHead ? assetUrl(RoleHeadIcon) : src
   const weaponIcon = weaponIconUrl(character)
   const status = isBuildInPreparation(builds[Id], Id) ? 'Ficha en preparación' : ''
   const statusId = status ? `char-card-status-${Id}` : undefined
 
   useEffect(() => {
-    if (src || !lazy || nearby || triedDetail.current) return
+    if (!lazy || nearby) return
     if (typeof IntersectionObserver === 'undefined') {
       setNearby(true)
       return
@@ -33,24 +33,16 @@ export default function CharacterCard({ character, base, elementIcon, lazy }) {
     }, { rootMargin: '200px 0px' })
     observer.observe(cardRef.current)
     return () => observer.disconnect()
-  }, [src, lazy, nearby])
+  }, [lazy, nearby])
 
-  // La consulta de respaldo se hace una sola vez y cuando la tarjeta puede verse pronto.
   useEffect(() => {
-    if (src || (lazy && !nearby) || triedDetail.current) return
-    triedDetail.current = true
-    getCharacterArt(Id)
-      .then((info) => {
-        if (info.art) setSrc(info.art)
-        else setShowHead(true)
-      })
-      .catch(() => setShowHead(true))
-  }, [Id, src, lazy, nearby])
-
-  function onPortraitError() {
-    setSrc('')
-    if (triedDetail.current) setShowHead(true)
-  }
+    if (lazy && !nearby) return undefined
+    let active = true
+    resolveCardArt(Id).then((url) => {
+      if (active) setSrc(url)
+    })
+    return () => { active = false }
+  }, [Id, lazy, nearby])
 
   return (
     <a className="char-card-link" href={`#/personaje/${Id}`} aria-label={Name} aria-describedby={statusId}>
@@ -62,9 +54,13 @@ export default function CharacterCard({ character, base, elementIcon, lazy }) {
           src={imageSrc}
           alt=""
           referrerPolicy="no-referrer"
-          loading={lazy ? 'lazy' : 'eager'}
+          fetchpriority={lazy ? 'auto' : 'high'}
           decoding="async"
-          onError={showHead ? hideOnError : onPortraitError}
+          onLoad={showHead ? undefined : () => rememberCardArt(Id, src)}
+          onError={showHead ? hideOnError : () => {
+            setSrc(null)
+            recoverCardArt(Id, src).then(setSrc)
+          }}
         />
       )}
       <div className="char-card-badges">

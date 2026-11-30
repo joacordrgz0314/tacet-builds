@@ -3,7 +3,7 @@ import { getWeaponDetail, getWeapons, weaponIconUrl } from '../api.js'
 
 const refinements = [1, 2, 3, 4, 5]
 
-export default function WeaponPage({ weaponId }) {
+export default function WeaponPage({ weaponId, onReady }) {
   const [result, setResult] = useState({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [{ rank, previousRank }, setRefinement] = useState({ rank: 1, previousRank: 1 })
@@ -29,6 +29,10 @@ export default function WeaponPage({ weaponId }) {
   }, [weaponId, attempt])
 
   const { status, weapon, detail } = result
+  useEffect(() => {
+    if (status !== 'loading') onReady?.(true)
+  }, [status, onReady])
+
   const typeIcon = weaponIconUrl({ WeaponType: { Icon: weapon?.TypeIcon?.split('.')[0] } })
 
   function hideImage(event) {
