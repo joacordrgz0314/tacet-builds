@@ -2,6 +2,8 @@
 
 ## 8. Reglas de contenido de las builds
 
+Elabora las recomendaciones recopilando y contrastando distintas fuentes de la comunidad y aplicando el criterio editorial del autor del proyecto. Encore es la fuente de datos y recursos gráficos del juego. Conserva las atribuciones específicas cuando correspondan.
+
 ### 8.1. Orden de los equipos
 
 Todos los equipos deben seguir siempre este orden:

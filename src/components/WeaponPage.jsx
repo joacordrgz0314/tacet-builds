@@ -12,12 +12,20 @@ export default function WeaponPage({ weaponId, onReady }) {
     let active = true
 
     async function load() {
-      if (!/^\d+$/.test(weaponId)) return { status: 'missing' }
-      const weapons = await getWeapons()
-      const weapon = weapons.get(Number(weaponId))
+      const id = Number(weaponId)
+      if (!/^\d+$/.test(weaponId) || !Number.isSafeInteger(id)) return { status: 'missing' }
+
+      const listing = getWeapons()
+      const detailRequest = getWeaponDetail(id).then(
+        (detail) => ({ detail }),
+        (error) => ({ error }),
+      )
+      const weapon = (await listing).get(id)
       if (!weapon) return { status: 'missing' }
-      const detail = await getWeaponDetail(weapon.Id)
-      return { status: 'ok', weapon, detail }
+
+      const result = await detailRequest
+      if ('error' in result) throw result.error
+      return { status: 'ok', weapon, detail: result.detail }
     }
 
     load().then((data) => {
@@ -42,7 +50,7 @@ export default function WeaponPage({ weaponId, onReady }) {
   return (
     <section className="weapon-page" aria-label={weapon?.Name ?? 'Ficha de arma'}>
       <a className="char-page-back" href="#/armas">← Volver</a>
-      {status === 'loading' && <p className="app-msg" role="status">Cargando arma…</p>}
+      {status === 'loading' && <p className="app-msg page-loading" role="status">Cargando arma…</p>}
       {status === 'missing' && <p className="app-msg" role="status">No encontramos esta arma.</p>}
       {status === 'error' && (
         <div className="app-msg">

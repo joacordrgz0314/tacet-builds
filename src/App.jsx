@@ -7,9 +7,11 @@ import HomePage from './components/HomePage.jsx'
 import WeaponCatalog from './components/WeaponCatalog.jsx'
 import WeaponPage from './components/WeaponPage.jsx'
 import Ambient from './components/Ambient.jsx'
+import { getCatalogResultStatus } from './public-content-status.js'
 import { version } from '../package.json'
 
 const EAGER = 7
+const MOBILE_VIEW = '(max-width: 800px)'
 const VISIT_KEY = 'wuwa-builds:visited'
 
 function isFirstVisit() {
@@ -87,7 +89,9 @@ export default function App() {
   const [weaponFilters, setWeaponFilters] = useState({ query: '', type: null, rarity: null })
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuHidden, setMenuHidden] = useState(false)
+  const [narrowViewport, setNarrowViewport] = useState(() => window.matchMedia(MOBILE_VIEW).matches)
   const menuButton = useRef(null)
+  const backToTopButton = useRef(null)
 
   useEffect(() => {
     if (isWeapons) return undefined
@@ -157,10 +161,12 @@ export default function App() {
   }
 
   useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 800px)')
+    const mobile = window.matchMedia(MOBILE_VIEW)
     let previousY = Math.max(0, window.scrollY)
+    setNarrowViewport(mobile.matches)
 
     function resetMenu() {
+      setNarrowViewport(mobile.matches)
       previousY = Math.max(0, window.scrollY)
       setMenuOpen(false)
       setMenuHidden(false)
@@ -208,12 +214,16 @@ export default function App() {
     (c) => (element == null || c.Element?.Id === element) && (weapon == null || c.WeaponType?.Id === weapon)
       && matchesCharacterName(c, q),
   ), [characters, element, weapon, q])
+  const catalogResult = getCatalogResultStatus(characters.length, visible.length)
 
   return (
     <div className="shell">
       <aside
         className={`side${menuOpen ? ' is-menu-open' : ''}${menuHidden ? ' is-menu-hidden' : ''}`}
         onKeyDown={onMenuKeyDown}
+        onBlur={(event) => {
+          if (menuOpen && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+        }}
       >
         <div className="side-brand">
           <img className="side-emblem" src={`${import.meta.env.BASE_URL}tacet-emblem.png`} alt="" width="40" height="40" />
@@ -267,7 +277,8 @@ export default function App() {
         }} />
       )}
       {isWeapons && (weaponId == null
-        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} onReady={setWeaponReady} />
+        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} onReady={setWeaponReady}
+          backToTopButton={backToTopButton} />
         : <WeaponPage key={weaponId} weaponId={weaponId} onReady={setWeaponReady} />)}
       {loaderOn && (
         <div className={`loader${loaderLeaving ? ' is-leaving' : ''}`} role="status" aria-live="polite">
@@ -289,7 +300,9 @@ export default function App() {
         <p className="app-msg catalog-loading" role={loaderOn ? undefined : 'status'} aria-hidden={loaderOn || undefined}>Cargando personajes…</p>
       )}
       {!isHome && !isWeapons && state === 'error' && (
-        <p className="app-msg">No se pudo conectar con la API. Revisa tu conexión o recarga la página.</p>
+        routeId == null
+          ? <p className="app-msg" role="alert">No se pudieron cargar los personajes. Recarga la página para reintentar.</p>
+          : <p className="app-msg">No se pudo conectar con la API. Revisa tu conexión o recarga la página.</p>
       )}
       {!isWeapons && state === 'ok' && routeId != null && (
         <CharacterPage
@@ -335,7 +348,9 @@ export default function App() {
             onWeapon={setWeapon}
           />
           <div className="grid-rule" aria-hidden="true" />
-          {visible.length === 0 ? (
+          {catalogResult === 'empty' ? (
+            <p className="app-msg">No hay personajes disponibles.</p>
+          ) : catalogResult === 'no-matches' ? (
             <p className="app-msg">Ningún personaje coincide. Cambia la búsqueda o quita un filtro.</p>
           ) : (
             <section className="grid">
@@ -344,7 +359,7 @@ export default function App() {
                   key={c.Id}
                   character={c}
                   elementIcon={elementIcons[c.Element?.Id]}
-                  lazy={i >= EAGER}
+                  lazy={narrowViewport || i >= EAGER}
                 />
               ))}
             </section>
@@ -368,7 +383,7 @@ export default function App() {
             </nav>
           )}
           <p>Datos de <a href="https://encore.moe/">Encore</a><span className="app-footer-version"> · v{version}</span></p>
-          <button type="button" onClick={() => window.scrollTo(0, 0)}>Volver arriba <span aria-hidden="true">↑</span></button>
+          <button ref={backToTopButton} type="button" onClick={() => window.scrollTo(0, 0)}>Volver arriba <span aria-hidden="true">↑</span></button>
         </div>
       </footer>
     </main>

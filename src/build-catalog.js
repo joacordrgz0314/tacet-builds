@@ -13,20 +13,31 @@ const subscribe = (callback) => {
 }
 const getSnapshot = () => builds
 
-export function useBuildCatalog() {
-  useEffect(() => {
-    if (!supabaseUrl || !supabaseKey || loading) return
-    loading = fetch(`${supabaseUrl}/rest/v1/rpc/tacet_catalog`, {
+async function loadCatalog() {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2000))
+
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/tacet_catalog`, {
       headers: { apikey: supabaseKey },
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
-    }).then(async (response) => {
-      if (!response.ok) return
-      const catalog = await response.json()
-      if (!catalog?._armaPersonal) return
-      builds = catalog
-      for (const notify of listeners) notify()
-    }).catch(() => {})
+    }).catch(() => null)
+
+    if (!response || response.status >= 500) continue
+    if (!response.ok) return
+
+    const catalog = await response.json().catch(() => null)
+    if (!catalog?._armaPersonal) return
+    builds = catalog
+    for (const notify of listeners) notify()
+    return
+  }
+}
+
+export function useBuildCatalog() {
+  useEffect(() => {
+    if (!supabaseUrl || !supabaseKey || loading) return
+    loading = loadCatalog()
   }, [])
   return useSyncExternalStore(subscribe, getSnapshot)
 }

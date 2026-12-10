@@ -3,6 +3,7 @@ import { assetUrl, getGameVersion, weaponIconUrl } from '../api.js'
 import { isBuildInPreparation } from '../constants.js'
 import { useBuildCatalog } from '../build-catalog.js'
 import { bannerUrl, useHomeBanners } from '../home-banners.js'
+import { getLaunchStatus } from '../public-content-status.js'
 import FramedBanner from './FramedBanner.jsx'
 import releases from '../data/character-releases.json'
 import showcases from '../data/combat-showcases.json'
@@ -30,6 +31,7 @@ export function Launches({ characters, elementIcons = {}, wallpapers = launchWal
   const current = selected % count
   const character = characters[current]
   const interacting = hovered || focused
+  const HeroLink = preview ? 'span' : 'a'
 
   useEffect(() => {
     if (preview || count < 2 || interacting) return
@@ -110,10 +112,10 @@ export function Launches({ characters, elementIcons = {}, wallpapers = launchWal
               )
             })}
           </div>
-          {preview ? <span className="home-primary-link">Ver ficha</span> : <a className="home-primary-link" href={`#/personaje/${character.Id}`}>
+          <HeroLink className="home-primary-link" href={preview ? undefined : `#/personaje/${character.Id}`}>
             <span>Ver ficha</span>
             <span className="home-primary-link-arrow" aria-hidden="true"><span>→</span></span>
-          </a>}
+          </HeroLink>
         </div>
         {characters.map((entry, index) => {
           const wallpaper = wallpapers[entry.Id]
@@ -456,13 +458,16 @@ function BuildDiscovery({ featured, loading }) {
 
 export default function HomePage({ characters, elementIcons, elements, status, findCharacters }) {
   const builds = useBuildCatalog()
-  const banners = useHomeBanners()
+  const { banners, readError } = useHomeBanners()
   const today = new Date().toISOString().slice(0, 10)
   const launched = characters
     .filter(({ Id }) => launchDate.has(Id) && launchDate.get(Id) <= today)
     .sort((a, b) => launchDate.get(b.Id).localeCompare(launchDate.get(a.Id)))
   const latest = banners === null ? launched.slice(0, 3)
     : (banners ?? []).map(({ characterId }) => characters.find(({ Id }) => Id === characterId)).filter(Boolean)
+  const launchStatus = getLaunchStatus(banners, readError, status, latest.length > 0)
+  const loadingLaunches = launchStatus === 'loading'
+  const launchError = launchStatus === 'error'
   const wallpapers = banners && Object.fromEntries(banners.map((banner) => [
     banner.characterId, { ...banner, url: bannerUrl(banner.path) },
   ]))
@@ -472,10 +477,10 @@ export default function HomePage({ characters, elementIcons, elements, status, f
   return (
     <div className="home-page">
       <HomeIntro findCharacters={findCharacters} status={status} />
-      {latest.length > 0 ? <Launches characters={latest} elementIcons={elementIcons} wallpapers={wallpapers ?? undefined} /> : (
-        (banners === null || banners === undefined || (banners.length > 0 && status === 'loading')) &&
-        <p className={`app-msg home-launch-status${status === 'loading' || banners === undefined ? ' is-loading' : ''}`} role={status === 'error' ? 'alert' : 'status'}>
-          {status === 'loading' || banners === undefined ? 'Cargando lanzamientos…' : status === 'error' ? 'No se pudieron cargar los lanzamientos.' : 'Todavía no hay lanzamientos disponibles.'}
+      {launchStatus === 'ready' ? <Launches characters={latest} elementIcons={elementIcons} wallpapers={wallpapers ?? undefined} /> : (
+        launchStatus !== 'hidden' &&
+        <p className={`app-msg home-launch-status${loadingLaunches ? ' is-loading' : ''}`} role={launchError ? 'alert' : 'status'}>
+          {loadingLaunches ? 'Cargando lanzamientos…' : launchError ? 'No se pudieron cargar los lanzamientos.' : 'Todavía no hay lanzamientos disponibles.'}
         </p>
       )}
       <RecentBuilds characters={characters} elementIcons={elementIcons} loading={status === 'loading'} />

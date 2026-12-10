@@ -1,3 +1,13 @@
+- **2026-12-09** — [Cierre local del refinamiento del editor](270-2026-12-09-cierre-refinamiento-editor.md) — validación integral en el simulador · v0.26.1
+- **2026-12-09** — [Ajustes finales de Equipos y Banners](269-2026-12-09-ajustes-finales-equipos-banners.md) — escritorio y móvil verificados · v0.26.1
+- **2026-12-09** — [Cierre visual de Equipos y refinamiento de Banners](268-2026-12-09-editor-banners-equipos.md) — editor y portada local verificados · v0.26.1
+- **2026-12-09** — [Selectores compartidos y editor de Equipos](267-2026-12-09-editor-equipos-selectores.md) — escritorio, móvil y publicación simulada verificados · v0.26.1
+- **2026-12-09** — [Desplazamiento del editor y refinamiento de Armas](266-2026-12-09-editor-desplazamiento-armas.md) — simulador verificado en Chrome · v0.26.1
+- **2026-12-09** — [Renovación de la ficha y del editor de Ecos](265-2026-12-09-editor-ecos.md) — editor local verificado en Chrome · v0.26.1
+- **2026-12-09** — [Separación de la documentación de trabajo y recuperación del catálogo](263-2026-12-09-separacion-documentacion.md) — enlaces y exclusión local verificados · v0.26.1
+- **2026-12-09** — [Estructura visual del editor](262-2026-12-09-estructura-visual-editor.md) — Chrome verificado y fidelidad de banners documentada · v0.26.1
+- **2026-12-09** — [Editor completo simulado en local](261-2026-12-09-editor-completo-simulado.md) — Chrome y API local verificados · v0.26.1
+- **2026-12-09** — [Recuperación y estado de publicación en Inicio](260-2026-12-09-recuperacion-publicacion-inicio.md) — simulación local verificada y propuesta visual pendiente de aprobación · v0.26.1
 - **2026-11-30** — [Caché de banners durante la navegación](257-2026-11-30-cache-banners-navegacion.md) — Chrome con Supabase simulado · v0.26.0
 - **2026-11-30** — [Encuadre y zoom de banners de Inicio](256-2026-11-30-encuadre-banners.md) — Chrome con publicación simulada · v0.26.0
 - **2026-11-30** — [Banners manuales de Inicio y barra fija del editor](255-2026-11-30-banners-manuales-inicio.md) — Preview real pendiente · v0.26.0

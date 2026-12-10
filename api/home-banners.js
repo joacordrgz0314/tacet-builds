@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readPreviewEditor } from '../src/editor/preview-reads.js'
 
 const bucket = 'tacet-banners'
 const limit = 512000
@@ -26,6 +27,7 @@ function decodeImage(encoded) {
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store')
+  if (process.env.VERCEL_ENV !== 'production') return readPreviewEditor(request, response, 'banners')
   const reply = (status, data) => response.status(status).json(data)
   const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: publicKey,
     SUPABASE_SECRET_KEY: secret, TACET_EDITOR_OWNER_ID: owner } = process.env
@@ -41,7 +43,7 @@ export default async function handler(request, response) {
       body: JSON.stringify(parameters),
     })
     if (!result.ok) throw new Error(`Error en ${name} (${result.status})`)
-    return JSON.parse((await result.text()) || 'null')
+    return result.json()
   }
 
   const uploaded = []
@@ -61,9 +63,13 @@ export default async function handler(request, response) {
     if ((await session.json()).id !== owner) return reply(403, { error: 'Tu cuenta no tiene permiso para publicar.' })
 
     const snapshot = await rpc('tacet_banner_snapshot')
+    if (!snapshot || (snapshot.banners !== null && !Array.isArray(snapshot.banners)) ||
+      (snapshot.revision !== null && (typeof snapshot.revision !== 'string' || !uuid.test(snapshot.revision)))) {
+      throw new Error('La RPC de banners devolvió una lista o revisión inesperada.')
+    }
     if (request.method === 'GET') return reply(200, snapshot)
     const input = request.body
-    const conflict = () => reply(409, { error: 'Inicio cambió en otra sesión. Recarga el editor antes de publicar.' })
+    const conflict = () => reply(409, { error: 'La revisión publicada de Inicio cambió. Comprueba la publicación antes de reintentar.' })
     if (!input || !Array.isArray(input.banners) || input.banners.length > 3 ||
       (input.revision !== null && !uuid.test(input.revision ?? ''))) {
       return reply(400, { error: 'Envía hasta tres banners con un orden válido.' })
@@ -105,14 +111,17 @@ export default async function handler(request, response) {
     const banners = pending.map(({ banner }) => banner)
     publicationUncertain = true
     const revision = await rpc('tacet_publish_banners', { p_expected: input.revision, p_banners: banners })
-    if (!revision) {
+    if (revision === null) {
       await discardUploads()
       return conflict()
+    }
+    if (typeof revision !== 'string' || !uuid.test(revision)) {
+      throw new Error('La RPC de banners devolvió una revisión inesperada.')
     }
     return reply(200, { banners, revision })
   } catch (error) {
     if (!publicationUncertain) await discardUploads()
     console.error(error.message)
-    return reply(502, { error: 'No se pudo confirmar la publicación de Inicio. Recarga para comprobar su estado.' })
+    return reply(502, { error: 'No se pudo confirmar la publicación de Inicio. Comprueba su estado antes de reintentar.' })
   }
 }

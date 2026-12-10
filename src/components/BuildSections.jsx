@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import ScrollableRow from './ScrollableRow.jsx'
+import { getConfiguredTeamSets, getTeamSetStatus } from '../public-content-status.js'
 import {
   assetUrl,
   getEchoData,
@@ -212,7 +213,7 @@ function EchoRow({ cost, children, empty }) {
 }
 
 // Combinación de sets: el primero identifica la tarjeta y todos muestran icono y piezas juntos.
-function SetCombo({ combo, sets }) {
+function SetCombo({ combo, sets, showSavedReferences }) {
   const [first, ...rest] = combo;
   const main = sets.get(first.id);
   return (
@@ -251,6 +252,7 @@ function SetCombo({ combo, sets }) {
                   />
                 )}
                 {item.piezas} {item.piezas === 1 ? "pieza" : "piezas"}
+                {showSavedReferences && !set && ` · Set #${item.id}`}
               </span>
             );
           })}
@@ -404,7 +406,7 @@ function EchoLayout({ rows, ecoLabel, stats, children }) {
 
 function Echoes({ ecos, echoData, elementIcons }) {
   const { costs, subs, extra } = parseEchoStats(ecos.stats);
-  const ready = echoData.status === "ok";
+  const ready = echoData.status === "ok" || echoData.editor;
   const needsData = Boolean(ecos.ecoPrincipal || ecos.sets?.length);
   // Cada fila muestra el eco asociado a su combinación de sets.
   const cards = [
@@ -426,6 +428,7 @@ function Echoes({ ecos, echoData, elementIcons }) {
           key={`s${i}`}
           combo={c.combo}
           sets={echoData.data.sets}
+          showSavedReferences={echoData.editor}
         />
       );
     else set = <div key={`s${i}`} className="echo-ph" aria-hidden="true" />;
@@ -436,6 +439,8 @@ function Echoes({ ecos, echoData, elementIcons }) {
         ready && hasCombo ? echoData.data.sets.get(c.combo[0].id)?.Icon : null;
       eco = e ? (
         <EchoShow key={`e${i}`} eco={e} setIcon={setIcon} />
+      ) : echoData.editor ? (
+        <EchoCard key={`e${i}`} name={`Eco #${c.eco}`} badge="Eco" />
       ) : (
         <div key={`e${i}`} className="echo-ph" aria-hidden="true" />
       );
@@ -626,9 +631,9 @@ function WeaponCard({ weapon, weapons, rank, personalWeaponId }) {
             {"★".repeat(w.QualityId)}
           </span>
         )}
-        <WeaponStats id={id} />
+        {(!weapons.editor || w) && <WeaponStats id={id} />}
       </div>
-      {rank === 0 && <WeaponDesc id={id} />}
+      {rank === 0 && (!weapons.editor || w) && <WeaponDesc id={id} />}
     </li>
   );
 }
@@ -718,10 +723,10 @@ function WeaponsEmpty() {
   );
 }
 
-function TeamConfiguration({ members, characters, sets }) {
+function TeamConfiguration({ members, characters, sets, showFallbackCodes }) {
   return members.map(({ id, secuencia, refinamiento, setId, setCodigo, sets: memberSets }) => {
     const name = characters.find((character) => character.Id === id)?.Name
-    const configuredSets = memberSets ?? (setId ? [{ id: setId }] : [])
+    const configuredSets = getConfiguredTeamSets({ sets: memberSets, setId })
 
     return (
       <span className="team-variant-member" key={id}>
@@ -742,35 +747,45 @@ function TeamConfiguration({ members, characters, sets }) {
             />
           )
         })}
-        <span className="team-variant-set-code">{setCodigo}</span>
+        <span className={showFallbackCodes ? 'team-variant-set-code is-fallback' : 'team-variant-set-code'}>{setCodigo}</span>
       </span>
     )
   })
 }
 
-function VariantConditions({ configuraciones, condiciones, characters, sets }) {
+function VariantConditions({ configuraciones, condiciones, characters, echoData }) {
   if (!configuraciones?.length) return condiciones && <small>{condiciones}</small>
   if (configuraciones.length === 1) {
     return (
       <small className="team-single-variant">
-        <ScrollableTeamConfiguration members={configuraciones[0]} characters={characters} sets={sets} />
+        <ScrollableTeamConfiguration members={configuraciones[0]} characters={characters} echoData={echoData} />
       </small>
     )
   }
 
   return configuraciones.map((members, index) => (
     <small className="team-variant-conditions" key={index}>
-      <ScrollableTeamConfiguration members={members} characters={characters} sets={sets} />
+      <ScrollableTeamConfiguration members={members} characters={characters} echoData={echoData} />
     </small>
   ))
 }
 
-function ScrollableTeamConfiguration({ members, characters, sets, main = false }) {
+function ScrollableTeamConfiguration({ members, characters, echoData, main = false }) {
+  const setStatus = getTeamSetStatus(members, echoData)
+  const message = setStatus === 'loading' ? 'Cargando sets…'
+    : setStatus === 'unavailable' ? 'Hay sets que no se pudieron cargar.' : ''
+
   return (
     <span className={main ? 'team-names team-main-configuration' : undefined}>
       <ScrollableRow contentClassName="team-config-members" label="Integrantes del equipo">
-        <TeamConfiguration members={members} characters={characters} sets={sets} />
+        <TeamConfiguration
+          members={members}
+          characters={characters}
+          sets={echoData.data?.sets}
+          showFallbackCodes={Boolean(message)}
+        />
       </ScrollableRow>
+      {message && <span className="team-set-status" role="status">{message}</span>}
     </span>
   )
 }
@@ -780,7 +795,7 @@ function rotationText({ rotacion }) {
   return rotacion == null ? "" : ` · ${rotacion} s`;
 }
 
-function Teams({ equipos, characters, characterId, sets }) {
+function Teams({ equipos, characters, characterId, echoData }) {
   const [selected, setSelected] = useState(null);
   const dialog = useRef(null);
   const titleId = useId();
@@ -806,7 +821,7 @@ function Teams({ equipos, characters, characterId, sets }) {
               </span>
               <h4><ScrollableRow label="Título del equipo">{team.nombre}</ScrollableRow></h4>
               {team.configuracion?.length ? (
-                <ScrollableTeamConfiguration members={team.configuracion} characters={characters} sets={sets} main />
+                <ScrollableTeamConfiguration members={team.configuracion} characters={characters} echoData={echoData} main />
               ) : (
                 <p className="team-names">{names || "Sin definir"}</p>
               )}
@@ -925,7 +940,7 @@ function Teams({ equipos, characters, characterId, sets }) {
                         configuraciones={configuraciones}
                         condiciones={condiciones}
                         characters={characters}
-                        sets={sets}
+                        echoData={echoData}
                       />
                     </span>
                     {dpr != null && <strong>
@@ -1133,7 +1148,7 @@ function GuideTag({ tag }) {
 // Guía: tags, descripción y stats nv. 90, Forte (Basic Mechanics), habilidades y modos. Todo sale de la API del personaje.
 function Guide({ characterId }) {
   const state = useLoad(getCharacterGuide, true, characterId);
-  if (state.status === "loading") return <p className="app-msg">Cargando…</p>;
+  if (state.status === 'loading') return <p className="app-msg page-loading" role="status">Cargando…</p>
   if (state.status !== "ok")
     return <p className="app-msg">No se pudo cargar la guía del personaje.</p>;
   const { stats, skills, intro, tags, forte, modes } = state.data;
@@ -1255,6 +1270,7 @@ export default function BuildSections({
   characterId,
   personalWeaponId,
   elementIcons,
+  editorCatalogs,
 }) {
   const [selectedMode, setSelectedMode] = useState(0);
   const modeBuild = build
@@ -1264,9 +1280,9 @@ export default function BuildSections({
   const hasEcos = Boolean(
     ecos && (ecos.sets?.length || ecos.stats?.length || ecos.ecoPrincipal || ecos.alternativas?.length || ecos.subestadisticas?.length || ecos.nota),
   );
-  const echoData = useLoad(
+  const publicEchoData = useLoad(
     getEchoData,
-    Boolean(
+    !editorCatalogs && Boolean(
       modeBuild?.ecos?.sets?.length ||
       modeBuild?.ecos?.ecoPrincipal ||
       modeBuild?.ecos?.alternativas?.some(({ ecoPrincipal, sets }) => ecoPrincipal || sets?.length) ||
@@ -1275,7 +1291,13 @@ export default function BuildSections({
       ),
     ),
   );
-  const weapons = useLoad(getWeapons, Boolean(modeBuild?.armas?.length));
+  const publicWeapons = useLoad(getWeapons, !editorCatalogs && Boolean(modeBuild?.armas?.length));
+  const echoData = editorCatalogs
+    ? { ...editorCatalogs.echoes, editor: true }
+    : publicEchoData;
+  const weapons = editorCatalogs
+    ? { status: "ok", data: editorCatalogs.weapons, editor: true }
+    : publicWeapons;
   const modeBuilds = build?.modosBuild?.map((mode) => ({ ...build, ...mode })) ?? [];
   const modesDiffer = (field) => modeBuilds.length > 1 && modeBuilds.some(
     (mode) => JSON.stringify(mode?.[field] ?? null) !== JSON.stringify(modeBuilds[0]?.[field] ?? null),
@@ -1354,7 +1376,7 @@ export default function BuildSections({
                 equipos={modeBuild?.equipos?.length ? modeBuild.equipos : EMPTY_TEAMS}
                 characters={characters}
                 characterId={characterId}
-                sets={echoData.data?.sets}
+                echoData={echoData}
               />
             </>
           }

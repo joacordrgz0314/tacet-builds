@@ -1,10 +1,12 @@
 {
   "name": "wuwa-builds",
   "private": true,
-  "version": "0.26.0",
+  "version": "0.26.22",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:editor": "vite --mode editor-demo --host 127.0.0.1 --port 5174 --strictPort",
+    "test": "node --test",
     "build": "vite build",
     "preview": "vite preview"
   },

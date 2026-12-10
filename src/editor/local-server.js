@@ -3,6 +3,7 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { sections, validateBuild } from './model.js'
+import { checkPublicationReferences } from './references.js'
 
 const dataPath = fileURLToPath(new URL('../data/builds.json', import.meta.url))
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -16,7 +17,7 @@ const snapshot = (builds) => ({
   revisions: Object.fromEntries(Object.entries(builds).map(([id, build]) => [id, revision(build)])),
 })
 
-function respond(response, status, body) {
+export function respond(response, status, body) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -24,7 +25,7 @@ function respond(response, status, body) {
   response.end(JSON.stringify(body))
 }
 
-function isLocal(request) {
+export function isLocal(request) {
   try {
     const host = new URL(`http://${request.headers.host}`)
     if (!localHosts.has(host.hostname)) return false
@@ -36,12 +37,12 @@ function isLocal(request) {
   }
 }
 
-async function readBody(request) {
+export async function readBody(request, limit = maxBytes) {
   const chunks = []
   let size = 0
   for await (const chunk of request) {
     size += chunk.length
-    if (size > maxBytes) return null
+    if (size > limit) return null
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -57,21 +58,29 @@ async function saveData(builds) {
   }
 }
 
-export default function localBuildEditor() {
+export default function localBuildEditor(demo = null) {
   let writing = Promise.resolve()
+  let memory
+  const read = () => readFile(dataPath, 'utf8').then(JSON.parse)
+  const load = () => demo ? (memory ??= read()) : read()
+  const buildEndpoint = demo ? '/api/build-editor' : endpoint
   return {
     name: 'wuwa-local-build-editor',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const path = request.url?.split('?')[0]
-        if (path !== endpoint && path !== '/editor.html') return next()
+        const publicCatalog = demo && path === demo.catalogPath && request.method === 'GET'
+        if (path !== buildEndpoint && path !== '/editor.html' && !publicCatalog) return next()
         if (!isLocal(request)) return respond(response, 403, { error: 'Abre el editor en localhost.' })
         if (path === '/editor.html') return next()
+        if (demo && !publicCatalog && !demo.authorized(request)) {
+          return respond(response, 401, { error: 'Inicia sesión en el editor de prueba.' })
+        }
         try {
           if (request.method === 'GET') {
-            const builds = JSON.parse(await readFile(dataPath, 'utf8'))
-            return respond(response, 200, snapshot(builds))
+            const builds = await load()
+            return respond(response, 200, publicCatalog ? builds : snapshot(builds))
           }
           if (request.method !== 'PUT') return respond(response, 405, { error: 'Método no admitido.' })
           if (!request.headers['content-type']?.startsWith('application/json')) {
@@ -91,7 +100,7 @@ export default function localBuildEditor() {
           }
           const save = async () => {
             const { characterId, build, fresh } = payload
-            const builds = JSON.parse(await readFile(dataPath, 'utf8'))
+            const builds = await load()
             const previous = builds[characterId]
             if (revision(previous) !== payload.revision) {
               return respond(response, 409, { error: 'Esta ficha cambió en el archivo. Recarga el editor antes de volver a guardar.' })
@@ -104,12 +113,14 @@ export default function localBuildEditor() {
             for (const section of sections) updated[section] = build[section]
             if (typeof build.enPreparacion === 'boolean') updated.enPreparacion = build.enPreparacion
             if (isDeepStrictEqual(previous, updated)) return respond(response, 200, snapshot(builds))
+            const { error, warnings } = await checkPublicationReferences(updated, previous, characterId)
+            if (error) return respond(response, 400, { error })
             const now = new Date()
             updated.fechaActualizacion = buildDate.format(now)
             updated.instanteActualizacion = now.toISOString()
             builds[characterId] = updated
-            await saveData(builds)
-            return respond(response, 200, snapshot(builds))
+            if (!demo) await saveData(builds)
+            return respond(response, 200, { ...snapshot(builds), warnings })
           }
           const pending = writing.then(save)
           writing = pending.catch(() => {})
