@@ -14,6 +14,7 @@ const original = {
 
 function setup(t) {
   const env = {
+    VERCEL_ENV: 'production',
     SUPABASE_URL: 'https://editor.invalid',
     SUPABASE_PUBLISHABLE_KEY: 'publica-ficticia',
     SUPABASE_SECRET_KEY: 'privada-ficticia',
@@ -88,7 +89,9 @@ test('el editor exige sesión y cuenta propietaria antes de leer o escribir', as
   assert.equal((await request('PUT', { authorization: 'Bearer vencida' })).status, 401)
   assert.equal((await request('GET', { authorization: 'Bearer ajena' })).status, 403)
   assert.deepEqual(calls(), ['user', 'user'])
-  assert.equal((await request('GET')).status, 200)
+  const read = await request('GET')
+  assert.equal(read.status, 200)
+  assert.equal(read.data.canPublish, true)
   assert.deepEqual(calls(), ['user', 'user', 'user', 'tacet_editor_snapshot'])
 })
 
@@ -147,7 +150,7 @@ test('permite releer y reintentar tras un fallo, conservando los modos históric
   assert.deepEqual(saved.data.builds[1].modosBuild, original.modosBuild)
   assert.deepEqual(saved.data.builds[1].armasPorModo, original.armasPorModo)
   assert.deepEqual(saved.data.warnings, [])
-  assert.deepEqual((await request('GET')).data, state.snapshot)
+  assert.deepEqual((await request('GET')).data, { ...state.snapshot, canPublish: true })
 })
 
 test('impide publicar una incompatibilidad confirmada y permite publicar datos desconocidos con aviso', async (t) => {

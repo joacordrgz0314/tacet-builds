@@ -469,6 +469,7 @@ function AccountBadge({ session, onSignOut, disabled }) {
 
 function Editor({ session, onSignOut, themeControl }) {
   const [data, setData] = useState(null)
+  const [publicationEnabled, setPublicationEnabled] = useState(import.meta.env.DEV)
   const authorized = Boolean(data)
   const { snapshot, degraded, checking, issue, refresh } = useEditorCharacters(authorized)
   const peopleCatalog = useMemo(() => snapshot ? catalogFromSnapshot(snapshot) : null, [snapshot])
@@ -517,7 +518,10 @@ function Editor({ session, onSignOut, themeControl }) {
         record && typeof record === 'object' && !Array.isArray(record))) {
         throw new Error('No se pudieron verificar las fichas y sus revisiones.')
       }
-      if (active) setData(persisted)
+      if (active) {
+        setData(persisted)
+        setPublicationEnabled(import.meta.env.DEV || persisted.canPublish === true)
+      }
     }).catch((error) => {
       if (active) setLoadError(error.message || 'No se pudo abrir el editor.')
     })
@@ -627,7 +631,7 @@ function Editor({ session, onSignOut, themeControl }) {
     resetBuildScroll()
   }
   const save = async () => {
-    if (degraded) return
+    if (!publicationEnabled || degraded) return
     const invalidCosts = validateDraftMainStats(draft.costs)
     const error = invalidCosts || validateBuild(build, characterId)
     if (error) {
@@ -679,6 +683,9 @@ function Editor({ session, onSignOut, themeControl }) {
           }}><span className="editor-nav-icon" aria-hidden="true">▤</span>Builds</button>
           {session && <button type="button" aria-current={home ? 'page' : undefined} disabled={saving}
             onClick={() => switchSection('home')}><span className="editor-nav-icon" aria-hidden="true">⌂</span>Inicio</button>}
+          {authorized && !publicationEnabled && <p className="editor-help" role="status">
+            La publicación está deshabilitada en Preview. Puedes editar borradores y abrir su vista previa.
+          </p>}
         </nav>
         {authorized && <div className="editor-sidebar-roster">
           <CharacterList people={roster} selected={characterId} onSelect={selectCharacter} disabled={saving} />
@@ -690,7 +697,7 @@ function Editor({ session, onSignOut, themeControl }) {
       {loadError && <p className="editor-main" role="alert">{loadError}</p>}
       {!authorized && !loadError && <p className="editor-main" role="status">Verificando acceso a las fichas…</p>}
       {session && authorized && <HomeBannerEditor active={home} people={catalog.people} characters={catalog.characters} degraded={degraded}
-        request={bannerRequest} dirty={homeDirty} setDirty={setHomeDirty} setPublishing={setHomePublishing} />}
+        publicationEnabled={publicationEnabled} request={bannerRequest} dirty={homeDirty} setDirty={setHomeDirty} setPublishing={setHomePublishing} />}
       {authorized && (
       <div className="editor-main editor-build-main" hidden={home} onFocus={revealBuildFocus}>
         <div className="editor-toolbar editor-build-toolbar">
@@ -720,7 +727,7 @@ function Editor({ session, onSignOut, themeControl }) {
               onClick={() => showPreview(preview === 'closed' ? 'open' : 'closed')}>
               {preview === 'closed' ? 'Ver vista previa' : 'Volver a editar'}
             </button>
-            <button type="button" className="editor-primary" disabled={!dirty || saving || degraded} onClick={save}>
+            <button type="button" className="editor-primary" disabled={!publicationEnabled || !dirty || saving || degraded} onClick={save}>
               {session ? 'Publicar ficha' : 'Guardar ficha'}
             </button>
           </div>}

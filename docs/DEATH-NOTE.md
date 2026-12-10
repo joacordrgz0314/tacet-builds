@@ -4,7 +4,7 @@
 
 ## Estado y próximos pasos
 
-**10 de diciembre de 2026 · `0.26.20` local**
+**10 de diciembre de 2026 · `0.26.22` local**
 
 - [x] Corregir el foco del menú móvil con Tab, Shift+Tab y Escape y verificar el cambio en Chromium.
 - [x] Reproducir la ocultación del foco bajo la barra de Builds en el editor simulado y registrar la evidencia local.
@@ -57,7 +57,6 @@
 - [x] Consolidar las mediciones finales locales de la fase 6 en `0.26.20`, con la comparación histórica disponible y sus límites.
 - [x] Registrar el cierre aprobado de la fase 6 en `0.26.20`. El handoff interno 301 conserva el informe consolidado.
 - [ ] En la fase 8, comprobar el inventario, las cuotas y el consumo efectivos de Storage con acceso autorizado de solo lectura.
-- [ ] En la fase 8, comprobar la visibilidad del foco de «Volver arriba» durante la carga y al resolverse.
 - [ ] En la validación final, comprobar la caducidad y revalidación de Personajes con el editor abierto de forma prolongada, especialmente antes de publicar.
 - [ ] En la fase 8, comprobar el emblema con la configuración del despliegue. La navegación fría Personajes → Lily ya se midió en el cierre local de fase 6.
 - [ ] Verificar la publicación real de builds y banners durante la validación y el despliegue final, con autorización expresa.
@@ -86,9 +85,12 @@ Si está disponible en la copia local, `.tacet-interno/INDEX.md` reúne la conti
 
 ### Fase 8 · Validación final
 
-- [ ] Preparar el commit candidato, coordinar el push manual y el PR, y registrar el SHA.
-- [ ] Revisar la primera ejecución de CI y el render del README, Mermaid y las cinco capturas en GitHub.
-- [ ] Confirmar el SHA servido en Preview y validar el aislamiento de Production.
+- [x] Preparar el candidato original `41af90a`. El usuario confirmó el push manual, Preview y la apertura del PR #8.
+- [x] Confirmar la primera ejecución de CI y el render del README, Mermaid y las cinco capturas en GitHub.
+- [x] Corregir y verificar en local, a 1440 × 900 y 390 × 844, la visibilidad del foco de «Volver arriba» cuando termina de cargar Armas en `0.26.21`.
+- [x] Implementar y verificar en local en `0.26.22` la edición de borradores en Preview y el rechazo directo de escritura editorial fuera de Production.
+- [ ] Verificar en GitHub el CI actualizado y confirmar la corrección de foco en Preview cuando incluya el parche.
+- [ ] Confirmar el SHA del próximo Preview y verificar sus lecturas autenticadas y la separación de credenciales de Production con la configuración autorizada.
 
 La auditoría interna reúne la validación de Preview, accesibilidad pendiente, publicación real, Storage y los controles de despliegue aplazados.
 

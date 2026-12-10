@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { getWeapons, weaponIconUrl } from '../api.js'
 import { useBuildCatalog } from '../build-catalog.js'
 import { getCatalogResultStatus } from '../public-content-status.js'
@@ -22,7 +22,7 @@ function compareWeapons(a, b, signatureOrder) {
     || a.Name.localeCompare(b.Name, 'es')
 }
 
-export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
+export default function WeaponCatalog({ filters, onFilterChange, onReady, backToTopButton }) {
   const { _armaPersonal: personalWeapons } = useBuildCatalog()
   const [source, setWeapons] = useState(null)
   const weapons = useMemo(() => {
@@ -34,6 +34,7 @@ export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
   const [error, setError] = useState(false)
   const [requestedIcons, setRequestedIcons] = useState(() => new Set())
   const grid = useRef(null)
+  const keepButtonVisible = useRef(false)
   const { query, type, rarity } = filters
   function changeFilter(key, value) {
     onFilterChange((previous) => ({ ...previous, [key]: value }))
@@ -41,14 +42,32 @@ export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
 
   useEffect(() => {
     let active = true
-    getWeapons().then((result) => {
+    function settle(update) {
       if (!active) return
-      setWeapons(result)
-    }).catch(() => {
-      if (active) setError(true)
-    })
+      const button = backToTopButton.current
+      // La respuesta cambia la altura del catálogo y desplaza el pie.
+      if (button && button === document.activeElement) {
+        const { top, bottom } = button.getBoundingClientRect()
+        keepButtonVisible.current = top >= 0 && bottom <= window.innerHeight
+      }
+      update()
+    }
+    getWeapons().then((result) => settle(() => setWeapons(result)))
+      .catch(() => settle(() => setError(true)))
     return () => { active = false }
-  }, [])
+  }, [backToTopButton])
+
+  useLayoutEffect(() => {
+    if (!keepButtonVisible.current) return
+    keepButtonVisible.current = false
+    const button = backToTopButton.current
+    if (button && button === document.activeElement) {
+      const { top, bottom } = button.getBoundingClientRect()
+      if (top < 0 || bottom > window.innerHeight) {
+        button.scrollIntoView({ block: 'center', behavior: 'instant' })
+      }
+    }
+  }, [source, error, backToTopButton])
 
   useEffect(() => {
     if (weapons || error) onReady?.(true)

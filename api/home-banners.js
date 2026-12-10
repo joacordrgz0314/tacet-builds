@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readPreviewEditor } from '../src/editor/preview-reads.js'
 
 const bucket = 'tacet-banners'
 const limit = 512000
@@ -26,6 +27,7 @@ function decodeImage(encoded) {
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store')
+  if (process.env.VERCEL_ENV !== 'production') return readPreviewEditor(request, response, 'banners')
   const reply = (status, data) => response.status(status).json(data)
   const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: publicKey,
     SUPABASE_SECRET_KEY: secret, TACET_EDITOR_OWNER_ID: owner } = process.env

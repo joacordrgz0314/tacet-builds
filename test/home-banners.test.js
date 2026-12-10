@@ -14,6 +14,7 @@ const replacement = {
 
 function setup(t) {
   const env = {
+    VERCEL_ENV: 'production',
     SUPABASE_URL: 'https://supabase.invalid',
     SUPABASE_PUBLISHABLE_KEY: 'clave-pública-ficticia',
     SUPABASE_SECRET_KEY: 'clave-privada-ficticia',

@@ -96,21 +96,30 @@ Utiliza siempre pnpm, nunca npm.
 ```bash
 pnpm install
 pnpm dev
+pnpm test
 pnpm build
 pnpm preview
 ```
 
-No hay tests ni linter configurados. No los agregues sin aprobación.
+`pnpm test` ejecuta las pruebas existentes. El linter sigue pospuesto. Las ampliaciones requieren aprobación.
 
 ### Editor completo simulado
 
-Supabase PROD es el entorno definitivo. Las comprobaciones del editor se realizan con el simulador local o en un entorno expresamente autorizado.
+Usa el simulador local para desarrollar el editor y probar la publicación de forma aislada.
 
 Ejecuta `pnpm dev:editor` y abre `http://127.0.0.1:5174/editor.html`. Entra con el correo ficticio `editor@example.invalid` y la contraseña `tacet-demo`.
 
 Las publicaciones de Builds e Inicio, incluidos los WebP cargados, se guardan en memoria. Al recargar, vuelve a iniciar sesión para consultar lo publicado. Detener el servidor reinicia los datos. El catálogo de partida se lee de `src/data/builds.json` y Encore sigue proporcionando los recursos del juego. La autenticación, las lecturas y las publicaciones usan el servidor local.
 
 `pnpm dev` conserva el editor habitual de Builds en `/editor.html`.
+
+### Entornos del editor alojado
+
+Supabase Production es el único proyecto alojado. En Preview protegido, la cuenta propietaria inicia sesión en ese proyecto y puede leer fichas y banners, editar borradores y abrir su vista previa. Los borradores quedan en memoria. Production es el único entorno alojado que puede publicar.
+
+- Conserva Vercel Authentication con Standard Protection. Aplica `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` del proyecto definitivo solo al Preview protegido de la rama autorizada que contenga el bloqueo. Usa esas mismas variables de cliente en Production.
+- Reserva `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` y `TACET_EDITOR_OWNER_ID` para las funciones de Production. En Preview, las funciones leen `VERCEL_ENV` en runtime y reenvían exclusivamente los `GET` autenticados de fichas y banners a `https://tacet-builds.vercel.app`. El origen y las rutas son fijos. Conserva la denegación por defecto, la ausencia de caché y el rechazo de redirecciones sin registrar el token.
+- Antes de habilitar el editor en un nuevo Preview, confirma la protección de acceso y `VERCEL_ENV` en runtime, el SHA desplegado, ambos `GET` con la sesión propietaria y el `405` de cada `PUT` directo antes de cualquier llamada a RPC o Storage. Prueba las publicaciones simuladas en local y reserva las publicaciones reales para Production con autorización expresa.
 
 ### Vista previa de banners de Inicio
 

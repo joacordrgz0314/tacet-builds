@@ -91,6 +91,7 @@ export default function App() {
   const [menuHidden, setMenuHidden] = useState(false)
   const [narrowViewport, setNarrowViewport] = useState(() => window.matchMedia(MOBILE_VIEW).matches)
   const menuButton = useRef(null)
+  const backToTopButton = useRef(null)
 
   useEffect(() => {
     if (isWeapons) return undefined
@@ -276,7 +277,8 @@ export default function App() {
         }} />
       )}
       {isWeapons && (weaponId == null
-        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} onReady={setWeaponReady} />
+        ? <WeaponCatalog filters={weaponFilters} onFilterChange={setWeaponFilters} onReady={setWeaponReady}
+          backToTopButton={backToTopButton} />
         : <WeaponPage key={weaponId} weaponId={weaponId} onReady={setWeaponReady} />)}
       {loaderOn && (
         <div className={`loader${loaderLeaving ? ' is-leaving' : ''}`} role="status" aria-live="polite">
@@ -381,7 +383,7 @@ export default function App() {
             </nav>
           )}
           <p>Datos de <a href="https://encore.moe/">Encore</a><span className="app-footer-version"> · v{version}</span></p>
-          <button type="button" onClick={() => window.scrollTo(0, 0)}>Volver arriba <span aria-hidden="true">↑</span></button>
+          <button ref={backToTopButton} type="button" onClick={() => window.scrollTo(0, 0)}>Volver arriba <span aria-hidden="true">↑</span></button>
         </div>
       </footer>
     </main>

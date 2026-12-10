@@ -42,7 +42,7 @@ function BannerRange({ label, value, min = 0, max = 100, disabled, onChange }) {
   </label>
 }
 
-export default function HomeBannerEditor({ active, people, characters, degraded, request, dirty, setDirty, setPublishing }) {
+export default function HomeBannerEditor({ active, people, characters, degraded, publicationEnabled, request, dirty, setDirty, setPublishing }) {
   const [banners, setBanners] = useState([])
   const [revision, setRevision] = useState(null)
   const [ready, setReady] = useState(false)
@@ -221,7 +221,7 @@ export default function HomeBannerEditor({ active, people, characters, degraded,
     return () => { current = false }
   }, [active, previewCharacter, hasPreview, elementIcon])
 
-  const canPublish = !degraded && dirty && !publicationFailed && banners.every(({ path, image }) => path || image)
+  const canPublish = publicationEnabled && !degraded && dirty && !publicationFailed && banners.every(({ path, image }) => path || image)
   return <section className="editor-main editor-home-banners" hidden={!active} aria-labelledby="editor-home-title">
     {degraded && active && <p className="editor-help" role="status">La publicación está en pausa hasta recuperar Personajes.</p>}
     <div className="editor-toolbar">
