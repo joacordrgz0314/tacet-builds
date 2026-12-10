@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { sections, validateBuild } from '../src/editor/model.js'
+import { checkPublicationReferences } from '../src/editor/references.js'
 
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' })
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -57,6 +58,9 @@ export default async function handler(request, response) {
     if (typeof build.enPreparacion === 'boolean') updated.enPreparacion = build.enPreparacion
     if (isDeepStrictEqual(previous, updated)) return reply(200, snapshot)
 
+    const { error: referenceError, warnings } = await checkPublicationReferences(updated, previous, characterId)
+    if (referenceError) return reply(400, { error: referenceError })
+
     const now = new Date()
     updated.fechaActualizacion = date.format(now)
     updated.instanteActualizacion = now.toISOString()
@@ -64,7 +68,7 @@ export default async function handler(request, response) {
     if (!published) return conflict()
     snapshot.builds[characterId] = updated
     snapshot.revisions[characterId] = published
-    return reply(200, snapshot)
+    return reply(200, { ...snapshot, warnings })
   } catch (error) {
     console.error(error.message)
     return reply(502, { error: 'No se pudo acceder al catálogo del editor.' })

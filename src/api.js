@@ -1,5 +1,6 @@
-import { STAT_ICON_FILES } from "./constants";
-import releaseGroups from "./data/character-releases.json";
+import { STAT_ICON_FILES } from './constants.js'
+import releaseGroups from './data/character-releases.json' with { type: 'json' }
+import { characterIndex, echoIndex, indexEncore, validEncoreId, visibleCharacters, weaponIndex } from './encore-catalog.js'
 
 // Único punto de contacto con la API de encore.moe. Si el formato cambia, se ajusta aquí.
 const BASE = "https://api-v2.encore.moe/api";
@@ -10,8 +11,8 @@ const releaseDates = new Map(
   Object.entries(releaseGroups).flatMap(([date, ids]) => ids.map((id, position) => [id, { date, position }])),
 );
 
-async function fetchJson(path, lang = LANG) {
-  const res = await fetch(`${BASE}/${lang}${path}`);
+async function fetchJson(path, lang = LANG, signal, cache) {
+  const res = await fetch(`${BASE}/${lang}${path}`, { signal, cache });
   if (!res.ok)
     throw new Error(`La API respondió ${res.status} en ${lang}${path}`);
   return res.json();
@@ -53,30 +54,31 @@ export function assetUrl(path) {
     : `${ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
-// El listado repite al Errante (una entrada por género); se deja una por nombre.
-function uniqueByName(list) {
-  const seen = new Set();
-  return list.filter((c) => {
-    if (seen.has(c.Name)) return false;
-    seen.add(c.Name);
-    return true;
-  });
-}
-
 // Nombre en inglés -> texto para la URL del arte: minúsculas, solo letras y números.
 // Caché en memoria de la sesión; el listado se pide en es (datos) y en en (nombre para derivar el arte).
 let spanishList
 let listPromise
 
+export function readEditorCharacters(signal) {
+  return fetchJson('/character', LANG, signal, 'no-cache').then((data) => data?.roleList)
+}
+
+export function sortCharacters(characters) {
+  return characters.sort((a, b) => {
+    const first = releaseDates.get(a.Id)
+    const second = releaseDates.get(b.Id)
+    const byDate = (second?.date ?? '').localeCompare(first?.date ?? '')
+    return byDate || (first && second ? first.position - second.position : a.Id - b.Id)
+  })
+}
+
 export function getSpanishCharacters() {
-  spanishList ??= fetchJson('/character').then(({ roleList }) =>
-    uniqueByName(roleList ?? []).sort((a, b) => {
-      const first = releaseDates.get(a.Id)
-      const second = releaseDates.get(b.Id)
-      const byDate = (second?.date ?? '').localeCompare(first?.date ?? '')
-      return byDate || (first && second ? first.position - second.position : a.Id - b.Id)
-    }),
-  ).catch((error) => {
+  spanishList ??= fetchJson('/character').then(({ roleList }) => {
+    const index = characterIndex(roleList)
+    return sortCharacters(visibleCharacters(index).map((character) => ({
+      ...character, referenceWeaponType: index.types.get(character.Id),
+    })))
+  }).catch((error) => {
     spanishList = undefined
     throw error
   })
@@ -88,8 +90,11 @@ export function getCharacters() {
     getSpanishCharacters(),
     fetchJson('/character', 'en').then((data) => data.roleList ?? []).catch(() => []),
   ]).then(([list, english]) => {
-    const names = new Map(english.map(({ Id, Name }) => [Id, Name]))
-    return list.map((character) => ({ ...character, EnName: names.get(character.Id) ?? '' }))
+    const { items } = indexEncore(english, { keepFirst: true })
+    return list.map((character) => {
+      const name = items.get(character.Id)?.Name
+      return { ...character, EnName: typeof name === 'string' ? name : '' }
+    })
   }).catch((error) => {
     listPromise = undefined
     throw error
@@ -471,38 +476,35 @@ export async function getItems(ids) {
 
 // Armas y sets de ecos para las builds: se piden una vez por sesión, solo al abrir una página con
 // build, y se indexan por Id.
-let weaponsPromise = null;
+let weaponCatalog
+let weaponsPromise
+const fetchWeaponCatalog = () => fetchJson('/weapon').then((data) => weaponIndex(data.weapons))
+
+export function getWeaponCatalog({ refresh = false } = {}) {
+  if (refresh) return fetchWeaponCatalog()
+  weaponCatalog ??= fetchWeaponCatalog().catch((error) => {
+    weaponCatalog = undefined
+    throw error
+  })
+  return weaponCatalog
+}
+
 export function getWeapons() {
-  if (!weaponsPromise) {
-    weaponsPromise = fetchJson("/weapon")
-      .then((d) => new Map((d.weapons ?? []).map((w) => [w.Id, w])))
-      .catch((err) => {
-        weaponsPromise = null;
-        throw err;
-      });
-  }
-  return weaponsPromise;
+  weaponsPromise ??= getWeaponCatalog().then(({ items }) => items).catch((error) => {
+    weaponsPromise = undefined
+    throw error
+  })
+  return weaponsPromise
 }
 
 // Los sets (FetterGroups) vienen dentro de cada eco; se juntan por Id del set. Los ecos se indexan por Id.
 let echoPromise = null;
-export function getEchoData() {
+const fetchEchoCatalog = () => fetchJson('/echo').then((data) => echoIndex(data.Echo))
+
+export function getEchoData({ refresh = false } = {}) {
+  if (refresh) return fetchEchoCatalog()
   if (!echoPromise) {
-    echoPromise = fetchJson("/echo")
-      .then((d) => {
-        const sets = new Map();
-        const echoes = new Map();
-        for (const echo of d.Echo ?? []) {
-          echoes.set(echo.Id, {
-            name: echo.Name,
-            icon: echo.Icon || echo.IconMiddle || "",
-          });
-          for (const g of echo.FetterGroups ?? []) {
-            if (!sets.has(g.Id)) sets.set(g.Id, g);
-          }
-        }
-        return { sets, echoes };
-      })
+    echoPromise = fetchEchoCatalog()
       .catch((err) => {
         echoPromise = null;
         throw err;
@@ -511,9 +513,22 @@ export function getEchoData() {
   return echoPromise;
 }
 
+export async function getPublicationReferences({ weapons, echoes }) {
+  const signal = AbortSignal.timeout(3500)
+  const [people, arms, sonata] = await Promise.allSettled([
+    fetchJson('/character', LANG, signal).then((data) => characterIndex(data.roleList)),
+    weapons && fetchJson('/weapon', LANG, signal).then((data) => weaponIndex(data.weapons)),
+    echoes && fetchJson('/echo', LANG, signal).then((data) => echoIndex(data.Echo)),
+  ])
+  return { people: people.value, arms: arms.value, sonata: sonata.value }
+}
+
 // Archivos de Encore verificados. Los personajes sin entrada se resuelven por ID en la API.
 const CARD_ART_DIRECTORY = '/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRolePile/'
 const VERIFIED_CARD_ART = new Map([
+  [1512, 'Lili'],
+  [1212, 'jingran'],
+  [1413, 'qingxiao'],
   [1312, 'SuoMing'],
   [1311, 'Xin'],
   [1110, 'SuiSui'],
@@ -538,6 +553,7 @@ const VERIFIED_CARD_ART = new Map([
   [1608, 'fuluoluo'],
   [1409, 'katixiya'],
   [1407, 'xiakong'],
+  [1207, 'lupa'],
 ])
 const FAILED_CARD_ART_TTL = 15 * 60 * 1000
 const failedCardArt = new Map()
@@ -594,14 +610,33 @@ export function weaponIconUrl(character) {
   return `${ORIGIN}/resource/Data${icon.startsWith("/") ? "" : "/"}${icon}.webp`;
 }
 
-// Pide los iconos de elemento en paralelo, independientes del arte de tarjeta.
+const ELEMENT_ICON_DIRECTORY = '/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconElementRound/'
+const ELEMENT_ICONS = new Map([
+  [1, 'T_IconElementIce1_UI.webp'],
+  [2, 'T_IconElementFire1_UI.webp'],
+  [3, 'T_IconElementThunder1_UI.webp'],
+  [4, 'T_IconElementWind1_UI.webp'],
+  [5, 'T_IconElementLight1_UI.webp'],
+  [6, 'T_IconElementDark1_UI.webp'],
+])
+
+// Los glifos verificados se resuelven sin descargar el detalle del personaje.
 export function loadElementIcons(list, onElementIcon) {
   const cache = readStore()
   const firsts = new Map()
   for (const { Id, Element } of list) {
-    if (Element?.Id != null && !firsts.has(Element.Id)) firsts.set(Element.Id, Id)
+    const elementId = Element?.Id
+    if (!validEncoreId(elementId) || firsts.has(elementId)) continue
+    if (ELEMENT_ICONS.has(elementId) || cache.elements[elementId] || validEncoreId(Id)) {
+      firsts.set(elementId, Id)
+    }
   }
   for (const [elementId, id] of firsts) {
+    const knownIcon = ELEMENT_ICONS.get(elementId)
+    if (knownIcon) {
+      onElementIcon(elementId, `${ORIGIN}${ELEMENT_ICON_DIRECTORY}${knownIcon}`)
+      continue
+    }
     if (cache.elements[elementId]) {
       onElementIcon(elementId, cache.elements[elementId])
       continue

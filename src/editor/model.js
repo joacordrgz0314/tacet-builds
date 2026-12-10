@@ -1,16 +1,18 @@
 import { isBuildInPreparation } from '../constants.js'
+import { costSlots, parseMainStatLine, slotCost, validateMainStatLines } from './main-stats.js'
 
 export const sections = ['ecos', 'armas', 'equipos']
 export const maxWeapons = 5
 
-export const secondaryCost4 = 'second4'
-
 const identity = (member) => ({
-  id: member.id,
+  ...member,
   sets: member.sets ?? (member.setId ? [{ id: member.setId, piezas: 5 }] : []),
 })
 
-export function readTeam(team, characterId) {
+const sameSets = (first, second) => first.length === second.length &&
+  first.every(({ id, piezas }, index) => id === second[index].id && piezas === second[index].piezas)
+
+function readTeam(team, characterId) {
   const members = team.configuracion?.length ? team.configuracion : team.miembros ?? []
   const pair = members.slice(0, 2)
   const firstSupport = members[2]
@@ -51,21 +53,21 @@ export function draftFrom(build, characterId, { fresh = false } = {}) {
   const enPreparacion = isBuildInPreparation(build, characterId)
   if (fresh) build = {}
   const ecos = build.ecos ?? {}
-  const stats = ecos.stats ?? []
-  const costs = Object.fromEntries([4, secondaryCost4, 3, 1].flatMap((key) => {
-    const cost = key === secondaryCost4 ? 4 : key
-    const prefix = `Coste ${cost}:`
-    const line = stats.filter((item) => item.startsWith(prefix))[key === secondaryCost4 ? 1 : 0]
-    if (key === secondaryCost4 && !line) return []
-    const text = line?.slice(prefix.length).trim()
-    const note = text?.match(/\(([^)]*)\)\s*$/)?.[1] ?? ''
-    const rows = text?.replace(/\s*\([^)]*\)\s*$/, '').split(/\s*\+\s*/).map((value) => {
-      const match = value.match(/^(\d+)\s*[×x]\s*(.+)$/i)
-      return { name: match?.[2] ?? value, quantity: Number(match?.[1] ?? 1) }
-    }) ?? []
-    return [[key, { rows, note }]]
-  }))
+  const costs = { 4: { rows: [], note: '' }, 3: { rows: [], note: '' }, 1: { rows: [], note: '' } }
+  const usedSlots = new Set()
+  const extraStats = []
+  for (const line of ecos.stats ?? []) {
+    const block = parseMainStatLine(line)
+    const slot = costSlots.find((key) => slotCost(key) === block?.cost && !usedSlots.has(key))
+    if (slot === undefined) {
+      extraStats.push(line)
+      continue
+    }
+    costs[slot] = { rows: block.rows, note: block.note }
+    usedSlots.add(slot)
+  }
   return {
+    original: build,
     enPreparacion,
     ecos: {
       ...ecos,
@@ -80,7 +82,7 @@ export function draftFrom(build, characterId, { fresh = false } = {}) {
       }),
     },
     costs,
-    extraStats: stats.filter((line) => !/^Coste [431]:/.test(line)),
+    extraStats,
     armas: build.armas ?? [],
     equipos: (build.equipos ?? []).map((team) => readTeam(team, characterId)),
   }
@@ -92,44 +94,57 @@ export function teamTitle(team, names) {
 
 function writeTeam(team, names) {
   const [main, ...alternatives] = team.supports
-  const members = main ? [...team.pair, { id: main.id, sets: main.sets }] : team.pair
+  const members = main ? [...team.pair, main] : team.pair
+  const base = team.original?.configuracion ?? []
   return {
-    nombre: teamTitle(team, names),
-    miembros: members.map(({ id }, index) => ({ id, rol: ['DPS principal', 'Sub-DPS', 'Apoyo'][index] })),
+    ...team.original,
+    nombre: typeof team.original?.nombre === 'string' && team.title === team.original.nombre
+      ? team.original.nombre : teamTitle(team, names),
+    miembros: members.map(({ id }, index) => {
+      const original = team.original?.miembros?.[index]
+      return original?.id === id ? original : { id, rol: ['DPS principal', 'Sub-DPS', 'Apoyo'][index] }
+    }),
     configuracion: members,
     variantes: alternatives.map(({ id, sets, variant }) => {
       const configurations = variant?.configuraciones?.length ? variant.configuraciones : [[]]
+      const originalSupport = identity(configurations[0].find((entry) => entry.id === id) ?? variant ?? {})
       return {
+        ...variant,
         id,
         rol: variant?.rol ?? 'Apoyo',
-        configuraciones: configurations.map((config) => [
-          ...team.pair.map((member, index) => {
-            const original = team.original?.configuracion?.[index]
+        configuraciones: configurations.map((config) => {
+          const support = config.find((entry) => entry.id === id)
+          const next = team.pair.map((member) => {
+            const original = base.find((entry) => entry.id === member.id)
             const alternative = config.find((entry) => entry.id === member.id)
-            return original?.id === member.id && alternative &&
-              JSON.stringify(identity(original).sets) === JSON.stringify(member.sets)
-              ? identity(alternative) : member
-          }),
-          { id, sets },
-        ]),
+            if (!alternative) return member
+            return original && sameSets(identity(original).sets, member.sets)
+              ? identity(alternative) : { ...identity(alternative), sets: member.sets }
+          })
+          next.push(support && sameSets(originalSupport.sets, sets)
+            ? identity(support) : { ...support, id, sets })
+          return config.length === next.length && config.every((entry) => next.some((member) => member.id === entry.id))
+            ? config.map((entry) => next.find((member) => member.id === entry.id)) : next
+        }),
       }
     }),
   }
 }
 
 export function toBuild(draft, people) {
-  const stats = [4, secondaryCost4, 3, 1].flatMap((key) => {
+  const stats = costSlots.flatMap((key) => {
     const entry = draft.costs[key]
     if (!entry?.rows.length) return []
     const { rows, note } = entry
-    const cost = key === secondaryCost4 ? 4 : key
+    const cost = slotCost(key)
     const text = rows.map(({ name, quantity }) =>
-      `${quantity > 1 ? quantity + ' × ' : ''}${name}`,
+      `${quantity !== 1 ? quantity + ' × ' : ''}${name}`,
     ).join(' + ')
     return [`Coste ${cost}: ${text}${note.trim() ? ` (${note.trim()})` : ''}`]
   })
   const names = new Map(people.map(({ id, name }) => [id, name]))
   return {
+    ...draft.original,
     enPreparacion: draft.enPreparacion,
     ecos: { ...draft.ecos, stats: [...stats, ...draft.extraStats] },
     armas: draft.armas,
@@ -166,6 +181,8 @@ export function validateBuild(build, characterId) {
   const { ecos, armas, equipos, enPreparacion } = build
   if (enPreparacion !== undefined && typeof enPreparacion !== "boolean") return "El estado de la ficha no es válido."
   if (!ecos || !Array.isArray(armas) || !Array.isArray(equipos)) return 'La ficha no tiene un formato válido.'
+  const costError = validateMainStatLines(ecos.stats)
+  if (costError) return costError
   const combinations = [ecos, ...(ecos.alternativas ?? [])]
   if (combinations.some(({ ecoPrincipal, sets }) => (ecoPrincipal != null && !validId(ecoPrincipal)) || !validSets(sets))) {
     return 'Selecciona los sets de Ecos. Cada combinación admite hasta cinco piezas y cada set aparece una vez.'
@@ -187,6 +204,11 @@ export function validateBuild(build, characterId) {
     if (!distinct(ids) || variants.some(({ id, configuraciones }) =>
       !validId(id) || !configuraciones?.length || configuraciones.some((members) => !validMembers(members, 3)))) {
       return 'Selecciona apoyos distintos a los del dúo y comprueba sus sets.'
+    }
+    const pair = members.slice(0, 2).map(({ id }) => id)
+    if (variants.some(({ id, configuraciones }) => configuraciones.some((configuration) =>
+      !configuration.every((member) => member.id === id || pair.includes(member.id))))) {
+      return 'Cada variante debe incluir al dúo del equipo y al apoyo alternativo indicado.'
     }
   }
   return ''

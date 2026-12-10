@@ -102,6 +102,24 @@ pnpm preview
 
 No hay tests ni linter configurados. No los agregues sin aprobación.
 
+### Editor completo simulado
+
+Supabase PROD es el entorno definitivo. Las comprobaciones del editor se realizan con el simulador local o en un entorno expresamente autorizado.
+
+Ejecuta `pnpm dev:editor` y abre `http://127.0.0.1:5174/editor.html`. Entra con el correo ficticio `editor@example.invalid` y la contraseña `tacet-demo`.
+
+Las publicaciones de Builds e Inicio, incluidos los WebP cargados, se guardan en memoria. Al recargar, vuelve a iniciar sesión para consultar lo publicado. Detener el servidor reinicia los datos. El catálogo de partida se lee de `src/data/builds.json` y Encore sigue proporcionando los recursos del juego. La autenticación, las lecturas y las publicaciones usan el servidor local.
+
+`pnpm dev` conserva el editor habitual de Builds en `/editor.html`.
+
+### Vista previa de banners de Inicio
+
+La vista previa del editor reproduce las dimensiones y proporciones del banner público en las resoluciones compatibles. El encuadre, el zoom, la posición en ambos ejes, el volteo y la representación del texto, las etiquetas y los créditos deben coincidir con la portada.
+
+Los ajustes visuales pueden mejorar la agrupación, el orden y el acabado de los controles. Mantén el espacio que necesita el banner y coloca los controles fuera de su ancho cuando ubicarlos al lado reduzca la imagen.
+
+Antes de cerrar un cambio de banners, compara la vista previa con Inicio usando la misma imagen y configuración en `pnpm dev:editor`. Revisa a 1440 × 900 y 390 × 844 con imágenes horizontales y verticales, y comprueba el tamaño, el recorte y las capas de texto.
+
 ## 7. Datos y API Encore
 
 ### 7.1. Integración

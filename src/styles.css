@@ -276,19 +276,6 @@ body {
 }
 
 /* ---- builds ---- */
-.build-text { margin: 0; line-height: 1.55; }
-.build-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
-.build-chips li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid rgba(138, 149, 181, 0.35);
-  border-radius: 999px;
-  background: rgba(15, 24, 56, 0.7);
-  font-size: 0.9rem;
-}
-.build-chips img { width: 20px; height: 20px; }
 .build-list { margin: 0 0 10px; padding-left: 20px; line-height: 1.5; }
 .build-weapons { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: arma; }
 .build-weapons li { display: flex; gap: 12px; align-items: flex-start; counter-increment: arma; }
@@ -302,27 +289,10 @@ body {
 .build-stars.rarity-5 { color: var(--gold); }
 .build-team h4 { margin: 0 0 8px; font-size: 0.95rem; color: var(--ink); }
 .build-team ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.build-member {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border: 1px solid rgba(138, 149, 181, 0.3);
-  border-radius: 10px;
-  background: rgba(15, 24, 56, 0.7);
-  color: inherit;
-  text-decoration: none;
-}
-.build-member:hover { border-color: var(--tide); }
-.build-member:focus-visible { outline: 2px solid var(--tide); outline-offset: 2px; }
-.build-member img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-.build-member small { display: block; color: var(--mute); font-size: 0.78rem; }
 
 /* ---- materiales ---- */
 .mat-group { margin-top: 16px; }
 .mat-group h4 { margin: 0 0 8px; }
-.mat-coins { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
-.mat-coins img { width: 20px; height: 20px; }
 .mat-steps summary { cursor: pointer; color: var(--mute); }
 .mat-steps ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
 
@@ -391,33 +361,6 @@ body {
   background-size: 110px 110px, 110px 110px, 110px 110px, 110px 110px, 100% 100%;
 }
 .char-page-art { background: linear-gradient(160deg, var(--elem-deep), #0f1838); }
-.char-bg {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 40% at 15% 0%, rgba(var(--elem-rgb), 0.28), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 90% 25%, rgba(var(--elem-rgb), 0.16), transparent 70%),
-    linear-gradient(180deg, var(--deep), var(--void) 60%);
-}
-.char-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
-    radial-gradient(1px 1px at 90px 120px, rgba(var(--elem-rgb), 0.9), transparent),
-    radial-gradient(1.5px 1.5px at 160px 60px, rgba(var(--elem-rgb), 1), transparent),
-    radial-gradient(1px 1px at 210px 190px, rgba(255, 255, 255, 0.7), transparent),
-    radial-gradient(1.5px 1.5px at 60px 210px, #fff, transparent),
-    radial-gradient(1px 1px at 130px 20px, rgba(var(--elem-rgb), 0.8), transparent);
-  background-size: 250px 250px;
-  opacity: 0.7;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .char-bg::after { animation: star-twinkle 6s ease-in-out infinite alternate; }
-}
 
 /* ---- arte a la derecha ---- */
 html { overflow-y: scroll; }
@@ -1009,8 +952,6 @@ html { overflow-y: scroll; }
   box-shadow: -6px 0 16px -8px rgba(var(--elem-rgb), 0.7);
 }
 .char-page-section h3 { color: color-mix(in srgb, rgb(var(--elem-rgb)) 65%, #fff); }
-.build-member:hover { border-color: rgb(var(--elem-rgb)); }
-.build-member:focus-visible { outline-color: rgb(var(--elem-rgb)); }
 @media (max-width: 600px) {
   .char-page-name { font-size: 2rem; }
 }
@@ -1065,18 +1006,6 @@ a.team-tile:focus-visible {
 .team-tile.is-current {
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold), 0 0 18px -4px rgba(var(--elem-rgb), 0.9);
-}
-.team-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-.team-art.is-head { inset: 12% 12% auto; width: 76%; height: auto; aspect-ratio: 1; opacity: 0.85; }
-.team-elem {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
-  padding: 4px;
-  border-radius: 8px;
-  background: rgba(6, 10, 24, 0.75);
 }
 .team-name {
   position: absolute;
@@ -1217,6 +1146,9 @@ a.team-tile:focus-visible {
   text-shadow: 0 4px 24px var(--void);
 }
 .home-hero-tags { margin-bottom: 16px; }
+.home-hero-tags li {
+  background: linear-gradient(rgba(var(--elem-rgb), 0.12), rgba(var(--elem-rgb), 0.12)), rgba(6, 10, 24, 0.64);
+}
 .home-hero-status { margin: -12px 0 20px; color: var(--mute); font-size: 0.9rem; }
 .home-primary-link {
   display: inline-flex;
@@ -1247,7 +1179,11 @@ a.team-tile:focus-visible {
 }
 .home-primary-link:is(:hover, :focus-visible) { border-color: rgb(var(--elem-rgb)); }
 .home-primary-link:is(:hover, :focus-visible) .home-primary-link-arrow { background: rgba(var(--elem-rgb), 0.29); }
-.home-page .home-primary-link:focus-visible { outline: 2px solid rgb(var(--elem-rgb)); outline-offset: 3px; }
+.home-page .home-primary-link:focus-visible {
+  outline: 2px solid rgb(var(--elem-rgb));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--void);
+}
 @media (prefers-reduced-motion: no-preference) {
   .home-primary-link { transition: border-color 0.2s ease; }
   .home-primary-link-arrow { transition: background-color 0.2s ease; }
@@ -1329,6 +1265,10 @@ a.team-tile:focus-visible {
   min-height: calc(clamp(260px, 23vw, 310px) + 49px);
 }
 .catalog-loading { min-height: calc(100dvh - 48px); }
+.shell > .app > :is(.weapon-catalog, .weapon-page, .char-page):has(.page-loading) {
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+}
 .home-hero-element { display: inline-flex; width: 18px; height: 18px; flex: none; }
 .home-hero-element img { width: 100%; height: 100%; object-fit: contain; }
 .home-build-discovery {
@@ -1693,7 +1633,10 @@ a.team-tile:focus-visible {
   .home-hero { display: flex; min-height: 240px; }
   .home-launch-status.is-loading { min-height: 289px; }
   .home-hero-copy { width: 76%; padding: 16px; }
-  .home-hero::after { background: linear-gradient(20deg, rgba(6, 10, 24, 0.96), rgba(6, 10, 24, 0.52) 48%, transparent 78%); }
+  .home-hero::after { background: linear-gradient(90deg, rgba(6, 10, 24, 0.92), rgba(6, 10, 24, 0.76) 54%, transparent 88%); }
+  .home-hero:has(.home-hero-media.is-active .home-hero-wallpaper-credit) .home-hero-copy { padding-bottom: 2rem; }
+  .home-hero-wallpaper-credit { z-index: 2; }
+  .char-page-updated, .char-tab[aria-selected='false'] { color: color-mix(in srgb, var(--mute) 65%, var(--ink)); }
   .home-hero-copy h2 { font-size: 0.8rem; }
   .home-hero-name { margin-bottom: 12px; font-size: clamp(1.9rem, 8vw, 2.6rem); }
   .home-hero-tags { margin-bottom: 14px; }
@@ -2000,7 +1943,6 @@ a.team-tile:focus-visible { box-shadow: 0 6px 16px -6px rgba(255, 255, 255, 0.55
 
 /* ---- ecos-diseno ---- */
 .echo-block { display: grid; gap: 14px; max-width: 960px; margin: 0 auto; }
-.echo-sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .echo-card {
   display: flex;
   align-items: center;
@@ -2010,7 +1952,6 @@ a.team-tile:focus-visible { box-shadow: 0 6px 16px -6px rgba(255, 255, 255, 0.55
   border-radius: 14px;
   background: linear-gradient(135deg, rgba(var(--elem-rgb), 0.1), rgba(4, 7, 15, 0.4));
 }
-.echo-sets .echo-card { flex: 0 1 calc(50% - 6px); min-width: 0; }
 .echo-card.is-main { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .echo-card.is-main .weapon-name { font-size: 1.3rem; }
 .echo-card.is-empty { border-color: rgba(255, 255, 255, 0.15); }
@@ -2066,28 +2007,18 @@ a.team-tile:focus-visible { box-shadow: 0 6px 16px -6px rgba(255, 255, 255, 0.55
   font-size: 0.88rem;
 }
 .echo-chip.is-empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.35); color: var(--mute); }
-.echo-row-note { margin-left: auto; padding-left: 8px; font-size: 0.75rem; color: var(--mute); text-align: right; }
 .echo-subs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .echo-subs-label { font-family: var(--font-ui, 'Cinzel', 'Marcellus', Georgia, serif); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
 .echo-note { margin: 0; font-size: 0.8rem; color: var(--mute); text-align: center; }
 @media (max-width: 600px) {
-  .echo-sets .echo-card { flex-basis: 100%; }
-  .echo-row-note { flex-basis: 100%; margin-left: 0; padding-left: 0; text-align: left; }
   .echo-row { flex-wrap: wrap; }
 }
 
 /* ---- ecos-combinacion-sets ---- */
-.echo-plus { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; padding: 0; list-style: none; }
-.echo-plus li { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--mute); }
-.echo-plus b { color: var(--ink); font-weight: 700; }
-.echo-plus img { width: 28px; height: 28px; object-fit: contain; border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 8px; background: rgba(6, 10, 24, 0.7); }
 .echo-combo-badge { display: inline-flex; align-items: center; gap: 4px; }
 .echo-combo-badge img { width: 18px; height: 18px; object-fit: contain; }
-.echo-alts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.echo-alts .echo-card { flex: 0 1 calc(50% - 6px); min-width: 0; padding: 10px; gap: 12px; opacity: 0.92; }
-.echo-alts .echo-icon, .echo-card.is-small .echo-icon { flex-basis: 64px; height: 64px; }
+.echo-card.is-small .echo-icon { flex-basis: 64px; height: 64px; }
 .echo-card.is-small .weapon-name { font-size: 0.98rem; }
-@media (max-width: 600px) { .echo-alts .echo-card { flex-basis: 100%; } }
 
 /* ---- ecos-columnas-divisor ---- */
 .echo-chip-icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; object-fit: contain; }
@@ -2615,8 +2546,13 @@ button.guide-tag { font-family: inherit; cursor: pointer; }
 }
 .team-variant-set + .team-variant-set { margin-left: -3px; }
 
-.team-variant-set:not([hidden]) + .team-variant-set-code {
+.team-variant-set:not([hidden]) + .team-variant-set-code:not(.is-fallback) {
   display: none;
+}
+
+.team-set-status {
+  display: block;
+  margin-top: 3px;
 }
 
 /* ---- configuración del equipo principal ---- */

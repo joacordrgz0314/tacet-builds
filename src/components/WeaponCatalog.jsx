@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getWeapons, weaponIconUrl } from '../api.js'
 import { useBuildCatalog } from '../build-catalog.js'
+import { getCatalogResultStatus } from '../public-content-status.js'
 import releases from '../data/character-releases.json'
 import ScrollableRow from './ScrollableRow.jsx'
 
@@ -26,9 +27,13 @@ export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
   const [source, setWeapons] = useState(null)
   const weapons = useMemo(() => {
     const signatureOrder = getSignatureOrder(personalWeapons)
-    return source && [...source.values()].sort((a, b) => compareWeapons(a, b, signatureOrder))
+    return source && [...source.values()]
+      .filter(({ Name }) => typeof Name === 'string' && Name.trim())
+      .sort((a, b) => compareWeapons(a, b, signatureOrder))
   }, [source, personalWeapons])
   const [error, setError] = useState(false)
+  const [requestedIcons, setRequestedIcons] = useState(() => new Set())
+  const grid = useRef(null)
   const { query, type, rarity } = filters
   function changeFilter(key, value) {
     onFilterChange((previous) => ({ ...previous, [key]: value }))
@@ -66,17 +71,54 @@ export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
     { key: 'rarity', label: 'Rareza', options: rarities, value: rarity },
   ]
   const search = normalize(query.trim())
-  const visible = weapons?.filter((weapon) => (
+  const visible = useMemo(() => weapons?.filter((weapon) => (
     (type == null || weapon.Type === type)
     && (rarity == null || weapon.QualityId === rarity)
     && normalize(weapon.Name).includes(search)
-  ))
+  )), [weapons, type, rarity, search])
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const mobile = window.matchMedia('(max-width: 800px)')
+    let observer
+
+    function observeIcons() {
+      observer?.disconnect()
+      const icons = grid.current?.querySelectorAll('[data-pending-icon]')
+      if (!icons?.length) return
+
+      // En una columna se recorren más filas antes de que lleguen las imágenes.
+      const margin = mobile.matches ? 1440 : 240
+      observer = new IntersectionObserver((entries, current) => {
+        if (current !== observer) return
+        const nearby = entries.filter(({ isIntersecting }) => isIntersecting)
+        if (!nearby.length) return
+        nearby.forEach(({ target }) => current.unobserve(target))
+        setRequestedIcons((previous) => new Set([
+          ...previous,
+          ...nearby.map(({ target }) => Number(target.dataset.pendingIcon)),
+        ]))
+      }, { rootMargin: `${margin}px 0px` })
+      icons.forEach((icon) => observer.observe(icon))
+    }
+
+    observeIcons()
+    mobile.addEventListener('change', observeIcons)
+    return () => {
+      mobile.removeEventListener('change', observeIcons)
+      observer?.disconnect()
+      observer = undefined
+    }
+  }, [visible])
+
+  const nativeLazy = typeof IntersectionObserver === 'undefined'
+  const catalogResult = weapons && getCatalogResultStatus(weapons.length, visible.length)
 
   return (
     <section className="weapon-catalog" aria-labelledby="weapon-catalog-title">
       <h2 className="catalog-title" id="weapon-catalog-title">Armas</h2>
       {error && <p className="app-msg" role="alert">No se pudieron cargar las armas. Recarga la página para reintentar.</p>}
-      {!weapons && !error && <p className="app-msg" role="status">Cargando armas…</p>}
+      {!weapons && !error && <p className="app-msg page-loading" role="status">Cargando armas…</p>}
       {visible && (
         <>
           <nav className="filters" aria-label="Filtros de armas">
@@ -107,15 +149,20 @@ export default function WeaponCatalog({ filters, onFilterChange, onReady }) {
             </div>
           </nav>
           <div className="grid-rule" aria-hidden="true" />
-          {visible.length === 0 ? (
+          {catalogResult === 'empty' ? (
+            <p className="app-msg">No hay armas disponibles.</p>
+          ) : catalogResult === 'no-matches' ? (
             <p className="app-msg">Ningún arma coincide. Cambia la búsqueda o quita un filtro.</p>
           ) : (
-            <ul className="weapon-catalog-grid build-weapons">
+            <ul className="weapon-catalog-grid build-weapons" ref={grid}>
               {visible.map(({ Id, Name, Icon, TypeName, QualityId }) => (
                 <li key={Id}>
                   <a className={`char-card-link weapon-card weapon-catalog-link rarity-${QualityId}`} href={`#/armas/${Id}`} aria-label={Name}>
-                    <div className="weapon-icon">
-                      {Icon && <img src={Icon} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} />}
+                    <div className="weapon-icon" data-pending-icon={Icon && !nativeLazy && !requestedIcons.has(Id) ? Id : undefined}>
+                      {Icon && (nativeLazy || requestedIcons.has(Id)) && (
+                        <img src={Icon} alt="" loading={nativeLazy ? 'lazy' : undefined}
+                          decoding="async" onError={(event) => { event.currentTarget.hidden = true }} />
+                      )}
                     </div>
                     <div className="weapon-catalog-info">
                       <ScrollableRow focusable={false}>

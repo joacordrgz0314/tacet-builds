@@ -4,6 +4,8 @@ El usuario prepara y edita las builds de personajes de forma manual, en el edito
 
 ## Seguimiento de builds
 
+El 9 de diciembre de 2026 se aprobó el cierre del pulido público en `0.26.10` local. Los ajustes de Equipos, variantes y catálogos conservaron las 61 fichas del JSON de respaldo y los estados editoriales de este seguimiento.
+
 **Punto de partida · 25 de noviembre de 2026**
 
 Las fichas trabajadas por el usuario pasan a **Listo** con `[x]`. **En curso** queda disponible para trabajo parcial que el usuario identifique expresamente. Las correcciones de metadatos por sí solas, como un ID o una fecha, se registran aparte. El orden dentro de cada bloque sigue el catálogo por estreno y sirve de referencia.
